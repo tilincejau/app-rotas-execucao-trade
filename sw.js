@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para abrir sem internet (rede primeiro, cópia local se estiver offline).
-const VERSAO = 'campo-v1';
-const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/regras.js', 'js/db.js', 'js/app.js', 'manifest.webmanifest',
+const VERSAO = 'campo-v2';
+const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/regras.js', 'js/db.js', 'js/promotor.js', 'js/app.js', 'manifest.webmanifest',
   'img/icone-192.png', 'img/icone-512.png', 'img/apple-touch-icon.png', 'img/icon.svg', 'img/logo.png',
   'img/fluxos/craft.jpg', 'img/fluxos/premium.jpg', 'img/fluxos/lono.jpg', 'img/fluxos/mainstream.jpg', 'img/fluxos/mamba.jpg', 'img/fluxos/geladeira.jpg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSAO).then(c => Promise.all(ARQUIVOS.map(a => c.add(a).catch(() => null)))).then(() => self.skipWaiting())); });

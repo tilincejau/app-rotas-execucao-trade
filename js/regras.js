@@ -42,3 +42,53 @@ const NOMES_FDS = {
   'Blue': 'Blue', 'Fys': 'FYS', 'Hnk0.0': 'Heineken 0.0', 'Hnkln330': 'Heineken Long Neck 330', 'Hnklt269': 'Heineken Lata 269', 'Hnklt350': 'Heineken Lata 350',
   'Hnkret': 'Heineken 600 Retornável', 'Hnkshot': 'Heineken Shot', 'Itub': 'Itubaína', 'Praya': 'Praya', 'Schret': 'Schin Retornável'
 };
+
+/* ---- Rota promotor: mesmas regras da Rota de Execução ---- */
+const VISIBILIDADE = {
+  'BAR A/B': [['Impacto – Luminoso', 15], ['Impacto – Quadro', 15], ['Serviço – Balde ou Cervejeira', 40], ['Gráfico – Estar no cardápio', 30]],
+  'BAR C/D': [['Serviço – Balde ou Cervejeira', 50], ['Gráfico – Cartaz/cartop ou Faixa', 50]],
+  'ENTRETENIMENTOS ESPECIAIS': [['Gráfico – Estar no cardápio', 100]],
+  'RESTAURANTE A/B': [['Impacto – Luminoso ou Quadro', 30], ['Serviço – Balde ou Cervejeira', 30], ['Gráfico – Estar no cardápio', 40]],
+  'RESTAURANTE C/D': [['Impacto – Quadro ou Cartaz/cartop', 30], ['Serviço – Balde ou Cervejeira', 30], ['Gráfico – Estar no cardápio ou Cartaz/cartop', 40]],
+  'LANCHONETE': [['Impacto – Cartop/Cartaz', 50], ['Gráfico – Estar no cardápio ou Cartaz/Cartop', 50]],
+  'ARMAZÉM/MERCEARIA': [['Gráfico – Cartaz multimarcas e Adesivo de geladeira multimarcas', 100]],
+  'MINI A/B': [['Ponto natural: Wobbler, Stopper e Faixa de gôndola', 40], ['Capa pallet, Bobina, Forração e Precificador de ilha', 30], ['Display', 30]],
+  'MINI C/D': [['Wobbler, Stopper e Faixa de gôndola', 40], ['Capa pallet, Bobina, Forração e Precificador de ilha', 30], ['Display', 30]],
+  'SUPER A/B': [['Wobbler, Stopper e Faixa de gôndola', 40], ['Capa pallet, Bobina, Forração e Precificador de ilha', 30], ['Display', 30]],
+  'SUPER C/D': [['Wobbler, Stopper e Faixa de gôndola', 40], ['Capa pallet, Bobina, Forração e Precificador de ilha', 30], ['Display', 30]],
+  'ADEGA': [['Faixa ou Cartaz ilha ou Cartaz multimarcas', 100]],
+  'DEMAIS': [['Gráfico – Estar no cardápio ou Adesivo de geladeira multimarcas', 100]]
+};
+const CANAL_PARA_VISIB = {
+  'Bar A/B': 'BAR A/B', 'Bar C/D': 'BAR C/D', 'Entretenimento Espec': 'ENTRETENIMENTOS ESPECIAIS',
+  'Restaurante A/B': 'RESTAURANTE A/B', 'Restaurante C/D': 'RESTAURANTE C/D', 'Lanchonete': 'LANCHONETE',
+  'Armazem/Mercearia': 'ARMAZÉM/MERCEARIA', 'Mini A/B': 'MINI A/B', 'Mini C/D': 'MINI C/D',
+  'Super A/B': 'SUPER A/B', 'Super C/D': 'SUPER C/D', 'Hipermercado': 'SUPER A/B', 'Cash & Carry': 'SUPER A/B',
+  'Adega': 'ADEGA'
+};
+const MARCAS_PRECO = ['Heineken', 'Original', 'Amstel', 'M1'];
+const MARCAS_M1 = ['Skol', 'Brahma', 'Antarctica', 'Budweiser', 'Itaipava', 'Petra', 'Outra'];
+const SEGMENTOS_VITORIOSOS = ['Craft', 'Mainstream', 'Premium', 'Economy', 'Fys', 'Lono'];
+const SKUS_LONO = ['903991', '903996', '904895', '904961', '905362', '904931', '904632', '905541', '905603',
+  '419448', '634957', '905451', '905661', '905411', '905422'];
+const POSIC_GELADEIRA = [['gelCia', 'Há cerveja da Cia refrigerada?', 20], ['gelAbast', 'Geladeira está com no mínimo 75% abastecida?', 20], ['gelNaoInvadida', 'Geladeira NÃO está invadida (sem concorrência)?', 60]];
+const REFRIG_SEM_GEL = [['ciaRefrig', 'Há cerveja da Cia refrigerada?', 50], ['obrigRefrig', 'SKUs obrigatórios presentes estão refrigerados?', 50]];
+// Imagens dos produtos: as mesmas da Rota de Execução (img/produtos/<ProdCod>.png|jpg)
+const IMG_PRODUTOS = 'https://tilincejau.github.io/app-rotas-execucao/img/produtos/';
+// Passos da visita do promotor
+const PASSOS_PROM = [
+  { id: 'fds', nome: 'Presença' }, { id: 'visib', nome: 'Visibilidade' }, { id: 'ativos', nome: 'Ativos' }, { id: 'skus', nome: 'SKUs e preço' },
+  { id: 'exec', nome: 'Execuções' }, { id: 'analise', nome: 'Análise' }, { id: 'rev', nome: 'Revisão' }
+];
+// Fluxo de execução -> como saber se o PDV comprou (últimos 2 meses: mês atual e anterior)
+const FLUXO_SEG = { craft: s => s[3] === 'Craft', premium: s => s[3] === 'Premium', mainstream: s => s[3] === 'Mainstream',
+  lono: s => s[3] === 'Lono' || SKUS_LONO.includes(String(s[0])) || /lono/i.test(s[1]), mamba: s => /mamba\s*protein/i.test(s[1]) };
+const EXEMPLOS_ALAV_PROM = [
+  ['Gôndola', 'Gôndola organizada: ___ (frentes/planograma), retirado produto vencido/avariado.'],
+  ['Abastecimento', 'Abastecimento: repostos ___ na gôndola e ___ na geladeira; estoque preparado.'],
+  ['Preço', 'Preços conferidos e etiquetas corrigidas: ___.'],
+  ['Merchandising', 'Merchandising aplicado: ___ (wobbler, stopper, faixa, display).'],
+  ['Espaço', 'Conquistado espaço: ___ (ponto extra, ilha, frentes a mais).'],
+  ['Geladeira', 'Geladeira: organizada no planograma, retirada invasão da concorrência, abastecida acima de 75%.'],
+  ['Fluxo', 'Fluxo de execução montado: ___ (Craft/Premium/Lono/Mainstream/Mamba).']
+];

@@ -1,6 +1,6 @@
 /* ROTAS DE CAMPO — Executivo de Chopp e Promotor (app offline / PWA) */
 const S = { usuario: null, token: null, pacote: null, clientes: [], porCod: {}, visitasServ: [], outbox: [], enviados: [],
-  tela: 'login', rota: null, filtros: { vend: '', dia: '', cidade: '', busca: '' }, draft: null, msg: null, sincronizando: false, modal: null };
+  tela: 'login', rota: null, passo: 0, filtros: { vend: '', dia: '', cidade: '', busca: '', fixo: '' }, draft: null, msg: null, sincronizando: false, modal: null };
 const $app = document.getElementById('app');
 const mesAtual = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
 const hoje = () => new Date().toLocaleDateString('pt-BR');
@@ -32,7 +32,7 @@ async function iniciar() {
 }
 function carregarPacote(p) {
   S.pacote = p;
-  S.clientes = p.clientes.map(a => { const o = {}; p.colsClientes.forEach((c, i) => o[c] = a[i]); return o; });
+  S.clientes = p.clientes.map(a => { const o = {}; p.colsClientes.forEach((c, i) => o[c] = a[i]); o.fixos = String(o.fixo || '').split('|').filter(Boolean); return o; });
   S.porCod = {}; S.clientes.forEach(c => S.porCod[c.cod] = c);
 }
 async function sincronizar(forcar) {
@@ -86,6 +86,7 @@ function clientesDaRota(rota) {
 function filtrados() {
   const f = S.filtros, b = f.busca.trim().toLowerCase();
   return clientesDaRota(S.rota).filter(c => (!f.vend || c.vend === f.vend) && (!f.dia || c.dia === f.dia) && (!f.cidade || c.cidade === f.cidade) &&
+    (S.rota !== 'PROMOTOR' || !f.fixo || (f.fixo === 'todos' ? c.fixos.length : c.fixos.includes(f.fixo))) &&
     (!b || c.cod.includes(b) || c.fantasia.toLowerCase().includes(b) || c.razao.toLowerCase().includes(b)));
 }
 // Comodato: semáforo de dias para vencer
@@ -159,13 +160,15 @@ function tLista() {
   const dias = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].filter(d => bv.some(c => c.dia === d)).concat(uniq(bv.map(c => c.dia)).filter(d => !/^(Segunda|Terça|Quarta|Quinta|Sexta|Sábado)$/.test(d)));
   return `<section><button class="voltar" data-acao="ir" data-v="resumo">‹ Resumo</button>
     <h2>${rt.icone} ${esc(rt.nome)}</h2>
+    ${S.rota === 'PROMOTOR' && base.some(c => c.fixos.length) ? `<div class="filtros"><label>📌 Clientes fixos<select data-filtro="fixo"><option value="">Todos os PDVs</option>
+      <option value="todos" ${f.fixo === 'todos' ? 'selected' : ''}>Só os fixos (todos os dias)</option>${DIAS_SEMANA.filter(d => base.some(c => c.fixos.includes(d))).map(d => `<option value="${d}" ${f.fixo === d ? 'selected' : ''}>Fixos de ${d}</option>`).join('')}</select></label></div>` : ''}
     <div class="filtros">${sel('vend', 'Vendedor', uniq(base.map(c => c.vend)))}${sel('dia', 'Rota (dia)', dias)}${sel('cidade', 'Cidade', uniq(bd.map(c => c.cidade)))}</div>
     <input id="busca" class="busca" type="search" placeholder="Buscar código ou nome" value="${esc(f.busca)}" data-filtro="busca">
     ${S.rota === 'CONQUISTA' ? '<button class="btn peq" data-acao="pdvNovo">+ PDV sem cadastro</button>' : ''}
     <p class="dica">${l.length} PDV(s)${l.length > 150 ? ' – mostrando 150, use os filtros' : ''}</p>
     <ul class="lista pdvs">${mostrar.map(c => { const vis = visitasPdv(c.cod, S.rota);
       return `<li class="${vis.length ? 'feito' : ''}" data-acao="abrirPdv" data-v="${esc(c.cod)}"><span class="ck">${vis.length ? '✔' : ''}</span>
-        <div><b>${esc(c.cod)} – ${esc(c.fantasia)}</b><small>${esc(c.canal)} · ${esc(c.cidade)} · vend ${esc(c.vend)} · ${esc(c.dia)}</small>${infoLinha(c)}</div></li>`; }).join('')}</ul></section>`;
+        <div><b>${esc(c.cod)} – ${esc(c.fantasia)}</b><small>${esc(c.canal)} · ${esc(c.cidade)} · vend ${esc(c.vend)} · ${esc(c.dia)}</small>${S.rota === 'PROMOTOR' && c.fixos.length ? `<small class="am">📌 Fixo: ${esc(c.fixos.join(', '))}</small>` : ''}${infoLinha(c)}</div></li>`; }).join('')}</ul></section>`;
 }
 function infoLinha(c) {
   const P = S.pacote;
@@ -184,7 +187,7 @@ function modalPdv(cod) {
   const c = S.porCod[cod], vis = visitasPdv(cod, S.rota);
   S.modal = `<div class="modal" data-acao="fecharModal"><div class="caixa">
     <h3>${esc(c.cod)} – ${esc(c.fantasia)}</h3><p><small>${esc(c.razao)}</small></p>
-    <ul class="rev"><li>Canal<b>${esc(c.canal)}</b></li><li>Cidade<b>${esc(c.cidade)}</b></li><li>Vendedor / supervisor<b>${esc(c.vend)} / ${esc(c.sup)}</b></li><li>Rota<b>${esc(c.dia)} (pasta ${esc(c.pasta)})</b></li></ul>
+    <ul class="rev">${c.fixos && c.fixos.length ? `<li>📌 Cliente fixo<b>${esc(c.fixos.join(', '))}</b></li>` : ''}<li>Canal<b>${esc(c.canal)}</b></li><li>Cidade<b>${esc(c.cidade)}</b></li><li>Vendedor / supervisor<b>${esc(c.vend)} / ${esc(c.sup)}</b></li><li>Rota<b>${esc(c.dia)} (pasta ${esc(c.pasta)})</b></li></ul>
     ${vis.length ? `<div class="aviso info">Você já visitou este PDV neste mês (${vis.map(v => esc(v.data)).join(', ')}). Pode registrar outra visita.</div>` : ''}
     <div class="lin"><button class="btn" data-acao="fecharModal">Cancelar</button><button class="btn pri" data-acao="iniciar" data-v="${esc(cod)}">Iniciar visita ›</button></div></div></div>`;
   render();
@@ -192,11 +195,16 @@ function modalPdv(cod) {
 function novaVisita(cod) {
   const c = S.porCod[cod];
   S.draft = { id: uid(), rota: S.rota, cod, fantasia: c.fantasia, razao: c.razao, vend: c.vend, sup: c.sup, cidade: c.cidade, dia: c.dia, canal: c.canal,
-    data: hoje(), mes: mesAtual(), fotos: [], r: { marcas: {}, conc: [{}, {}, {}], fds: {}, fluxos: {} } };
+    data: hoje(), mes: mesAtual(), fotos: [], fixo: (c.fixos || []).join(', '),
+    r: { marcas: {}, conc: [{}, {}, {}], fds: {}, fluxos: {}, fdsVisto: {}, visib: {}, ativos: {}, precos: {}, skusConf: {} } };
+  S.passo = 0;
   if (navigator.geolocation) navigator.geolocation.getCurrentPosition(p => { if (S.draft) { S.draft.lat = p.coords.latitude; S.draft.lng = p.coords.longitude; salvarRascunho(); } }, () => {}, { timeout: 8000 });
   S.modal = null; S.tela = 'visita'; salvarRascunho(); render(); scrollTo(0, 0);
 }
-let _tmr; function salvarRascunho() { clearTimeout(_tmr); _tmr = setTimeout(() => { if (S.draft) DB.set('rascunho', S.draft); }, 300); }
+let _tmr; function salvarRascunho() { clearTimeout(_tmr); _tmr = setTimeout(() => { if (S.draft) { S.draft.passo = S.passo; DB.set('rascunho', S.draft); } }, 300); }
+const DIAS_SEMANA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+// visita do promotor iniciada numa versão anterior do app: completa os campos novos
+function garantirProm() { const r = R(); ['fds', 'fluxos', 'fdsVisto', 'visib', 'ativos', 'precos', 'skusConf'].forEach(k => { if (!r[k] || typeof r[k] !== 'object') r[k] = {}; }); }
 
 /* ---- componentes de formulário ---- */
 const radio = (path, opts) => { const v = getPath(R(), path); const vert = opts.some(o => String(Array.isArray(o) ? o[1] : o).length > 14);
@@ -213,8 +221,9 @@ const temFoto = t => S.draft.fotos.some(f => f.tipo === t);
 const card = (titulo, corpo, cls = '') => `<div class="card ${cls}"><h3>${titulo}</h3>${corpo}</div>`;
 
 function tVisita() {
+  if (S.draft.rota === 'PROMOTOR') { garantirProm(); return tPromotor(); }
   const d = S.draft, rt = ROTAS[d.rota], erros = validar();
-  const corpo = d.rota === 'CHOPP' ? fChopp() : d.rota === 'CONQUISTA' ? fConquista() : fPromotor();
+  const corpo = d.rota === 'CHOPP' ? fChopp() : d.rota === 'CONQUISTA' ? fConquista() : '';
   return `<section class="visita"><button class="voltar" data-acao="sairVisita">‹ Resumo (a visita fica salva)</button>
     <div class="card pdvcab"><b>${esc(d.cod)} – ${esc(d.fantasia)}</b><small>${rt.icone} ${esc(rt.nome)} · ${esc(d.canal)} · ${esc(d.cidade)} · vend ${esc(d.vend)} · sup ${esc(d.sup)} · ${esc(d.dia)}</small></div>
     ${corpo}
@@ -276,25 +285,6 @@ function fConquista() {
     card('Chopp no PDV', linhaTxt('volume', 'Se o cliente trabalha com chopp, qual o volume?', 'ex.: 4 barris de 50L por mês')) +
     card('Oportunidade', texto('descricao', 'Descrição / oportunidade identificada', '', true) + fotoBtn('fachada', 'Foto do PDV'));
 }
-/* ---- ROTA PROMOTOR ---- */
-function fPromotor() {
-  const d = S.draft, r = R(), f = S.pacote.fds[d.cod] || [];
-  let h = card('Passos do promotor', `<ol class="rotina">${PASSOS_PROMOTOR.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`, 'lembrete');
-  h += card('P – Presença (gôndola e geladeira)', f.length ? `<p class="dica">Automático: ${nomeMes(1)} = comprou no mês anterior · ${nomeMes(0)} = FDS do mês. Assinale onde o item está exposto.</p>
-    <ul class="lista fds2">${f.map(x => { const k = 'fds.' + x[0], v = r.fds[x[0]] || {};
-      return `<li><div style="flex:1"><b>${esc(NOMES_FDS[x[0]] || x[0])}</b><small><span class="${x[4] ? 'sobe' : 'erro'}">${nomeMes(1)} ${x[4] ? '✔' : '✘'}</span> · <span class="${x[1] ? 'sobe' : 'erro'}">${nomeMes(0)} ${x[1] ? '✔' : '✘'}</span></small></div>
-        <label class="chk"><input type="checkbox" data-k="${k}.gondola" ${v.gondola ? 'checked' : ''}> Gôndola</label><label class="chk"><input type="checkbox" data-k="${k}.geladeira" ${v.geladeira ? 'checked' : ''}> Geladeira</label></li>`; }).join('')}</ul>`
-    : '<small>PDV sem matriz FDS neste mês.</small>');
-  [...FLUXOS, FLUXO_GELADEIRA].forEach(([k, nome, img]) => {
-    const v = (r.fluxos[k] || {}).res, q = k === 'geladeira' ? 'Conseguiu realizar a execução da geladeira?' : 'Conseguiu criar o fluxo de execução?';
-    h += card(nome, `<a href="${img}" target="_blank"><img class="ref" src="${img}" alt="${esc(nome)}"></a><small class="dica">Toque na imagem para ampliar.</small>${pergunta(q, radio(`fluxos.${k}.res`, ['Sim', 'Não', 'Outro']))}
-      ${v === 'Outro' ? linhaTxt(`fluxos.${k}.outro`, 'Descreva *') : ''}${v === 'Não' ? linhaTxt(`fluxos.${k}.motivo`, 'Por quê? *') : ''}${fotoBtn('fluxo_' + k, 'Foto da execução', v === 'Sim')}`);
-  });
-  h += card('Checagem final', pergunta('Há presença de materiais de visibilidade?', radio('visibilidade', SN)) + pergunta('Todos os produtos estão precificados?', radio('precificados', SN)) +
-    pergunta('O cliente possui algum produto vencido ou próximo ao vencimento?', radio('vencido', SN)) +
-    (r.vencido === 'S' ? pergunta('Já enviou no grupo AS + PROMOTOR?', radio('enviouGrupo', SN)) : '') + texto('obs', 'Observação (opcional)'));
-  return h;
-}
 
 /* ---- validação ---- */
 function validar() {
@@ -318,15 +308,7 @@ function validar() {
     if (!r.motivo) e.push('Motivo da visita'); else if (r.motivo === 'Outro' && !t(r.motivoOutro)) e.push('Descreva o outro motivo');
     if (!t(r.descricao)) e.push('Descrição / oportunidade identificada');
   }
-  if (d.rota === 'PROMOTOR') {
-    [...FLUXOS, FLUXO_GELADEIRA].forEach(([k, nome]) => { const x = r.fluxos[k] || {};
-      if (!x.res) e.push(`${nome}: conseguiu executar?`);
-      else if (x.res === 'Sim' && !temFoto('fluxo_' + k)) e.push(`${nome}: foto da execução`);
-      else if (x.res === 'Outro' && !t(x.outro)) e.push(`${nome}: descreva`);
-      else if (x.res === 'Não' && !t(x.motivo)) e.push(`${nome}: por quê?`); });
-    if (!r.visibilidade) e.push('Presença de materiais de visibilidade'); if (!r.precificados) e.push('Produtos precificados');
-    if (!r.vencido) e.push('Produto vencido ou próximo ao vencimento'); else if (r.vencido === 'S' && !r.enviouGrupo) e.push('Enviou no grupo AS + PROMOTOR?');
-  }
+  if (d.rota === 'PROMOTOR') { garantirProm(); return validarPromTudo(); }
   return e;
 }
 
@@ -356,20 +338,14 @@ function espelho() {
     } else out.push(['Anotação', [['Oportunidade / anotação', r.oport]]]);
   }
   if (d.rota === 'CONQUISTA') out.push(['PDV Conquista', [['Motivo da visita', r.motivo === 'Outro' ? 'Outro: ' + r.motivoOutro : r.motivo], ['Volume de chopp (se trabalha)', r.volume || '–'], ['Descrição / oportunidade', r.descricao]]]);
-  if (d.rota === 'PROMOTOR') {
-    const f = S.pacote.fds[d.cod] || [];
-    out.push(['P – Presença', f.map(x => { const v = r.fds[x[0]] || {}; return [NOMES_FDS[x[0]] || x[0], `${nomeMes(1)} ${x[4] ? '✔' : '✘'} · ${nomeMes(0)} ${x[1] ? '✔' : '✘'} · exposto: ${[v.gondola ? 'gôndola' : '', v.geladeira ? 'geladeira' : ''].filter(Boolean).join(' e ') || '–'}`]; })]);
-    out.push(['Fluxos de execução', [...FLUXOS, FLUXO_GELADEIRA].map(([k, nome]) => { const x = r.fluxos[k] || {}; return [nome, (x.res || '–') + (x.outro ? ': ' + x.outro : '') + (x.motivo ? ': ' + x.motivo : '') + (temFoto('fluxo_' + k) ? ' (foto)' : '')]; })]);
-    out.push(['Checagem final', [['Materiais de visibilidade', sn(r.visibilidade)], ['Todos os produtos precificados', sn(r.precificados)], ['Produto vencido / próximo ao vencimento', sn(r.vencido)]]
-      .concat(r.vencido === 'S' ? [['Enviou no grupo AS + PROMOTOR', sn(r.enviouGrupo)]] : []).concat(r.obs ? [['Observação', r.obs]] : [])]);
-  }
+  if (d.rota === 'PROMOTOR') return espelhoProm();
   return out;
 }
 function resumoTxt() {
   const d = S.draft, r = R();
   if (d.rota === 'CHOPP') return r.acesso === 'N' ? 'Sem acesso: ' + (r.motivoSemAcesso || '') : `Cardápio ${sn(r.cardapio)} · concorrência ${sn(r.concorrencia)} · ${r.oport || ''}`;
   if (d.rota === 'CONQUISTA') return (r.motivo || '') + ' · ' + (r.descricao || '');
-  return [...FLUXOS, FLUXO_GELADEIRA].map(([k, n]) => n + ': ' + ((r.fluxos[k] || {}).res || '–')).join(' · ');
+  return resumoProm();
 }
 async function salvarVisita() {
   const e = validar(); if (e.length) { alert('Falta preencher:\n- ' + e.join('\n- ')); return; }
@@ -384,6 +360,10 @@ function comprimir(file) {
     img.onerror = err; img.src = url; });
 }
 
+function mostrarErros(er) {
+  const d = document.getElementById('erros'); if (!d) return alert(er.join('\n'));
+  d.innerHTML = `<div class="aviso erro">${er.map(esc).join('<br>')}</div>`; d.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
 /* ---------------------------- EVENTOS ---------------------------- */
 document.addEventListener('submit', e => { if (e.target.id === 'fLogin') { e.preventDefault(); fazerLogin(e.target); } });
 document.addEventListener('click', async e => {
@@ -391,15 +371,25 @@ document.addEventListener('click', async e => {
   const a = el.dataset.acao, v = el.dataset.v;
   switch (a) {
     case 'ir': S.tela = v; S.modal = null; scrollTo(0, 0); break;
-    case 'escolherRota': if (S.draft && !confirm('Há uma visita em andamento. Abrir outra rota mesmo assim? (a visita continua salva)')) return;
-      S.rota = v; S.filtros = { vend: '', dia: '', cidade: '', busca: '' }; S.tela = 'lista'; scrollTo(0, 0); break;
+    case 'escolherRota': { if (S.draft && !confirm('Há uma visita em andamento. Abrir outra rota mesmo assim? (a visita continua salva)')) return;
+      // promotor: já abre nos clientes fixos de hoje (se houver)
+      const hj = DIAS_SEMANA[new Date().getDay() - 1], temFixoHoje = v === 'PROMOTOR' && hj && S.clientes.some(c => c.prom && c.fixos.includes(hj));
+      S.rota = v; S.filtros = { vend: '', dia: '', cidade: '', busca: '', fixo: temFixoHoje ? hj : '' }; S.tela = 'lista'; scrollTo(0, 0); break; }
     case 'abrirPdv': return modalPdv(v);
     case 'fecharModal': if (el.classList.contains('modal') && e.target.closest('.caixa')) return; S.modal = null; break;
     case 'iniciar': return novaVisita(v);
     case 'pdvNovo': { const nome = prompt('Nome do PDV (sem cadastro):'); if (!nome) return; const cid = prompt('Cidade:') || '';
       const cod = 'NOVO-' + Date.now().toString(36).slice(-4).toUpperCase(); S.porCod[cod] = { cod, fantasia: nome, razao: 'PDV sem cadastro', vend: '', sup: '', cidade: cid, dia: '', canal: '', pasta: '' };
       return novaVisita(cod); }
-    case 'continuar': S.rota = S.draft.rota; S.tela = 'visita'; scrollTo(0, 0); break;
+    case 'continuar': S.rota = S.draft.rota; S.passo = S.draft.passo || 0; S.tela = 'visita'; scrollTo(0, 0); break;
+    case 'passo': { const alvo = Number(v); if (alvo > S.passo) for (let i = S.passo; i < alvo; i++) { const er = validarProm(i); if (er.length) { S.passo = i; render(); return mostrarErros(er); } }
+      S.passo = alvo; salvarRascunho(); scrollTo(0, 0); break; }
+    case 'proximo': { const er = validarProm(S.passo); if (er.length) return mostrarErros(er); S.passo++; salvarRascunho(); scrollTo(0, 0); break; }
+    case 'anterior': S.passo = Math.max(0, S.passo - 1); salvarRascunho(); scrollTo(0, 0); break;
+    case 'sugerir': { const k = el.dataset.k, at = getPath(R(), k) || ''; if (!v || at.includes(v)) return;
+      setPath(R(), k, at.trim() ? at.trimEnd() + '\n' + v : v); salvarRascunho(); break; }
+    case 'segAbrir': S.segAberto = S.segAberto === v ? '' : v; break;
+    case 'skusTodos': { const r = R(); r.skusConf = r.skusConf || {}; promAConfirmar().forEach(x => r.skusConf[x[0]] = v); salvarRascunho(); break; }
     case 'descartar': if (!confirm('Descartar a visita em andamento?')) return; S.draft = null; await DB.del('rascunho'); break;
     case 'sairVisita': salvarRascunho(); S.tela = 'resumo'; scrollTo(0, 0); break;
     case 'salvar': return salvarVisita();

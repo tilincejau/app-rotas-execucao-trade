@@ -232,14 +232,46 @@ function tVisita() {
 }
 
 /* ---- ROTA ROTINA CHOPP ---- */
+// Marcas de chopp que o cliente compra (EXP, últimos 3 meses), uma por marca + barril: base da precificação no cardápio
+function marcasCardapio(cod) {
+  const vistos = {}; return choppDoPdv(cod).filter(m => { const k = m.marca + '|' + m.litros; if (vistos[k]) return false; vistos[k] = 1; return true; });
+}
 function fChopp() {
   const d = S.draft, r = R(), P = S.pacote, ch = P.chop[d.cod] || { meta: 0, real: [0, 0, 0, 0], comod: [] }, lista = choppDoPdv(d.cod);
   let h = card('Lembre-se da rotina básica', `<ul class="rotina">${ROTINA_CHOPP.map(x => `<li>${esc(x)}</li>`).join('')}</ul><p class="dica"><b>O intuito é auxiliar o cliente a vender mais!</b></p>`, 'lembrete');
   h += card('Acesso', pergunta('Conseguiu acesso ao PDV?', radio('acesso', SN)) +
     (r.acesso === 'N' ? texto('motivoSemAcesso', 'Por que não conseguiu acesso?', 'Ex.: PDV fechado, responsável ausente...', true) + fotoBtn('fachada', 'Foto da fachada') : ''));
   if (r.acesso !== 'S') return h + (r.acesso === 'N' ? card('Anotação', texto('oport', 'Oportunidade no PDV / anotação', '', true)) : '');
-  h += card('Precificação', pergunta('Cliente possui a precificação do chopp no cardápio?', radio('cardapio', SN)) + fotoBtn('cardapio', 'Foto do cardápio', r.cardapio === 'S'));
-  // marcas nossas (exp)
+  // 1. comodato e meta da chopeira
+  const com = ch.comod || [], precisaPlano = com.some(x => semaforo(x[5]).plano), pct = ch.meta ? Math.round(ch.real[0] / ch.meta * 100) : null;
+  h += card('1. Comodato e meta da chopeira', (com.length ? com.map(x => { const s = semaforo(x[5]);
+    return `<div class="ativo"><b>${esc(x[0])}</b> <small>comodato ${esc(x[1])} · qtd ${n1(x[4])}</small>
+      <div class="grid4"><span>Emissão<b>${esc(x[2])}</b></span><span>Vencimento<b>${esc(x[3])}</b></span><span>Situação<b class="${s.cor}">● ${esc(s.txt)}</b></span></div></div>`; }).join('') +
+    (precisaPlano ? `<div class="aviso alerta">Comodato vencido ou vencendo em até ${DIAS_ALERTA_COMODATO} dias: defina o plano de ação.</div>
+      ${pergunta('Plano de ação do comodato', radio('planoComodato', PLANOS_COMODATO))}${texto('planoComodatoTxt', 'Detalhe do plano', 'Ex.: levar contrato para assinatura até dd/mm', true)}` : '')
+    : '<small>Nenhum comodato de chopeira na base.</small>') +
+    `<h4 style="margin:12px 0 4px">Meta da chopeira</h4>` +
+    (ch.meta ? `<div class="grid4"><span>Meta do mês<b>${n1(ch.meta)}</b></span><span>Real ${nomeMes(0)}<b class="${ch.real[0] >= ch.meta ? 'sobe' : 'erro'}">${n1(ch.real[0])} (${pct}%)</b></span>
+      <span>${nomeMes(1)}<b>${n1(ch.real[1])}</b></span><span>${nomeMes(2)}<b>${n1(ch.real[2])}</b></span><span>${nomeMes(3)}<b>${n1(ch.real[3])}</b></span></div>
+      <small>${ch.real[0] >= ch.meta ? '✔ Bateu a meta da chopeira.' : 'Abaixo da meta: o mês ainda está em andamento.'}</small>` : '<small>Sem meta cadastrada (aba chopeiras_giro).</small>'));
+  // 2. precificação: cardápio + concorrência
+  const mc = marcasCardapio(d.cod); r.cardapioPrecos = r.cardapioPrecos || {};
+  h += card('2. Precificação', pergunta('Cliente possui a precificação do chopp no cardápio?', radio('cardapio', SN)) +
+    (r.cardapio === 'S' ? (mc.length ? mc.map(m => `<div class="lin conc">
+        <label class="num">Marca<input type="text" value="${esc(m.marca)}" disabled></label>
+        <label class="num">Barril<input type="text" value="${esc(m.litros)}L" disabled></label>
+        ${linhaTxt(`cardapioPrecos.${m.cod}`, 'Preço R$/L *', 'ex.: 12,90', 'number')}</div>`).join('') + '<p class="dica">Marca e barril vêm automáticos do chopp que o cliente compra (EXP).</p>'
+      : `<div class="aviso info">Nenhuma compra de chopp nos últimos 3 meses no EXP: informe a marca do cardápio.</div><div class="lin conc">${linhaTxt('cardapioManual.marca', 'Marca *')}
+        <label class="num">Barril<select data-k="cardapioManual.litros"><option value="">–</option>${['30', '50'].map(l => `<option ${(r.cardapioManual || {}).litros === l ? 'selected' : ''} value="${l}">${l}L</option>`).join('')}</select></label>
+        ${linhaTxt('cardapioManual.precoL', 'Preço R$/L *', 'ex.: 12,90', 'number')}</div>`) + fotoBtn('cardapio', 'Foto do cardápio', true)
+      : r.cardapio === 'N' ? texto('motivoSemCardapio', 'Por que não está precificado no cardápio?', 'Ex.: cardápio desatualizado, cliente não quis...', true) : '') +
+    `<div style="margin-top:14px">${pergunta('Cliente trabalha com outro chopp da concorrência?', radio('concorrencia', SN))}</div>` +
+    (r.concorrencia === 'S' ? r.conc.map((c, i) => `<div class="lin conc">
+      <label class="num">Marca${i ? '' : ' *'}<select data-k="conc.${i}.marca"><option value="">–</option>${MARCAS_CONC.map(m => `<option ${c.marca === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      ${c.marca === 'Outra' ? linhaTxt(`conc.${i}.outra`, 'Qual?') : ''}
+      <label class="num">Barril<select data-k="conc.${i}.litros"><option value="">–</option>${['30', '50'].map(l => `<option ${c.litros === l ? 'selected' : ''} value="${l}">${l}L</option>`).join('')}</select></label>
+      ${linhaTxt(`conc.${i}.precoL`, 'Preço R$/L' + (i ? '' : ' *'), 'ex.: 12,90', 'number')}</div>`).join('') : ''));
+  // 3. marcas nossas (exp)
   const linhas = lista.map(m => {
     const k = 'marcas.' + m.cod, x = r.marcas[m.cod] || {}, copo = num(x.copo), pc = num(x.precoCopo), litroPonta = copo && pc ? pc / (copo / 1000) : null;
     const margem = litroPonta && m.litro ? (litroPonta - m.litro) / m.litro * 100 : null;
@@ -253,31 +285,15 @@ function fChopp() {
         : `<div class="aviso alerta">Comprou em ${[[4, 2], [2, 1]].filter(([b]) => m.bits & b).map(([, i]) => nomeMes(i)).join('/')}, mas ainda não em ${nomeMes(0)}.</div>
         ${pergunta('Ainda tem essa marca no PDV?', radio(k + '.aindaTem', SN))}${texto(k + '.porque', 'Por que não compra mais?', 'Ex.: giro baixo, preço, concorrência...', true)}`}</div>`;
   }).join('');
-  h += card('Chopp da casa – marcas que o cliente trabalha', lista.length ? `<p class="dica">Vem do EXP (últimos 3 meses). Aderido = Tab. Preço 459, 349 ou 350. Preço por litro = preço do barril ÷ litros.</p>${linhas}`
+  h += card('3. Chopp da casa – marcas que o cliente trabalha', lista.length ? `<p class="dica">Vem do EXP (últimos 3 meses). Aderido = Tab. Preço 459, 349 ou 350. Preço por litro = preço do barril ÷ litros.</p>${linhas}`
     : '<div class="aviso info">Nenhuma compra de chopp nos últimos 3 meses no EXP.</div>' + texto('obsSemCompra', 'Observação', 'Por que o cliente não comprou chopp?', true));
-  // concorrência
-  h += card('Concorrência', pergunta('Cliente trabalha com outro chopp da concorrência?', radio('concorrencia', SN)) + (r.concorrencia === 'S' ? r.conc.map((c, i) => `<div class="lin conc">
-      <label class="num">Marca${i ? '' : ' *'}<select data-k="conc.${i}.marca" data-rr><option value="">–</option>${MARCAS_CONC.map(m => `<option ${c.marca === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
-      ${c.marca === 'Outra' ? linhaTxt(`conc.${i}.outra`, 'Qual?') : ''}
-      <label class="num">Barril<select data-k="conc.${i}.litros"><option value="">–</option>${['30', '50'].map(l => `<option ${c.litros === l ? 'selected' : ''} value="${l}">${l}L</option>`).join('')}</select></label>
-      ${linhaTxt(`conc.${i}.precoL`, 'Preço R$/L' + (i ? '' : ' *'), 'ex.: 12,90', 'number')}</div>`).join('') : ''));
-  // comodato
-  const com = ch.comod || [], precisaPlano = com.some(x => semaforo(x[5]).plano);
-  h += card('Comodato da chopeira', com.length ? com.map(x => { const s = semaforo(x[5]);
-    return `<div class="ativo"><b>${esc(x[0])}</b> <small>comodato ${esc(x[1])} · qtd ${n1(x[4])}</small>
-      <div class="grid4"><span>Emissão<b>${esc(x[2])}</b></span><span>Vencimento<b>${esc(x[3])}</b></span><span>Situação<b class="${s.cor}">● ${esc(s.txt)}</b></span></div></div>`; }).join('') +
-    (precisaPlano ? `<div class="aviso alerta">Comodato vencido ou vencendo em até ${DIAS_ALERTA_COMODATO} dias: defina o plano de ação.</div>
-      ${pergunta('Plano de ação do comodato', radio('planoComodato', PLANOS_COMODATO))}${texto('planoComodatoTxt', 'Detalhe do plano', 'Ex.: levar contrato para assinatura até dd/mm', true)}` : '')
-    : '<small>Nenhum comodato de chopeira na base.</small>');
-  // meta
-  const pct = ch.meta ? Math.round(ch.real[0] / ch.meta * 100) : null;
-  h += card('Meta da chopeira', ch.meta ? `<div class="grid4"><span>Meta do mês<b>${n1(ch.meta)}</b></span><span>Real ${nomeMes(0)}<b class="${ch.real[0] >= ch.meta ? 'sobe' : 'erro'}">${n1(ch.real[0])} (${pct}%)</b></span>
-      <span>${nomeMes(1)}<b>${n1(ch.real[1])}</b></span><span>${nomeMes(2)}<b>${n1(ch.real[2])}</b></span><span>${nomeMes(3)}<b>${n1(ch.real[3])}</b></span></div>
-      <small>${ch.real[0] >= ch.meta ? '✔ Bateu a meta da chopeira.' : 'Abaixo da meta: o mês ainda está em andamento.'}</small>` : '<small>Sem meta cadastrada (aba chopeiras_giro).</small>');
-  h += card('Assepsia', fotoBtn('assepsia', 'Evidência da assepsia', true));
-  h += card('Fechamento', texto('comentario', 'Comentário do cliente', '', true) + texto('oport', 'Oportunidade no PDV / anotação', '', true));
+  // 4. assepsia
+  h += card('4. Assepsia', fotoBtn('assepsia', 'Evidência da assepsia', true) +
+    `<label class="num">Data e hora da execução *<input type="datetime-local" data-k="assepsiaQuando" value="${esc(r.assepsiaQuando || '')}" max="${new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16)}"></label>`);
+  h += card('5. Fechamento', texto('comentario', 'Comentário do cliente', '', true) + texto('oport', 'Oportunidade no PDV / anotação', '', true));
   return h;
 }
+const dataHora = v => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : (v || '–'); };
 /* ---- PDV CONQUISTA ---- */
 function fConquista() {
   const r = R();
@@ -292,7 +308,13 @@ function validar() {
   if (d.rota === 'CHOPP') {
     if (!r.acesso) return ['Informe se conseguiu acesso ao PDV'];
     if (r.acesso === 'N') { if (!t(r.motivoSemAcesso)) e.push('Motivo de não ter acesso'); if (!t(r.oport)) e.push('Oportunidade / anotação'); return e; }
-    if (!r.cardapio) e.push('Precificação do chopp no cardápio'); else if (r.cardapio === 'S' && !temFoto('cardapio')) e.push('Foto do cardápio');
+    if (!r.cardapio) e.push('Precificação do chopp no cardápio');
+    else if (r.cardapio === 'S') {
+      const mc = marcasCardapio(d.cod), cp = r.cardapioPrecos || {}, man = r.cardapioManual || {};
+      if (mc.length) mc.forEach(m => { if (!num(cp[m.cod])) e.push(`Cardápio: preço R$/L de ${m.marca} ${m.litros}L`); });
+      else if (!t(man.marca, 2) || !num(man.precoL)) e.push('Cardápio: marca e preço R$/L');
+      if (!temFoto('cardapio')) e.push('Foto do cardápio');
+    } else if (!t(r.motivoSemCardapio)) e.push('Por que não está precificado no cardápio');
     const lista = choppDoPdv(d.cod);
     lista.forEach(m => { const x = r.marcas[m.cod] || {};
       if (m.noMes) { if (!num(x.copo) || !num(x.precoCopo)) e.push(`${m.marca} ${m.litros}L: volume e preço do copo`); if (m.aderido && !x.praticando) e.push(`${m.marca}: está praticando o preço aderido?`); }
@@ -302,6 +324,7 @@ function validar() {
     const com = (S.pacote.chop[d.cod] || {}).comod || [];
     if (com.some(x => semaforo(x[5]).plano) && (!r.planoComodato || !t(r.planoComodatoTxt))) e.push('Plano de ação do comodato');
     if (!temFoto('assepsia')) e.push('Foto da assepsia');
+    if (!r.assepsiaQuando) e.push('Data e hora da assepsia');
     if (!t(r.comentario)) e.push('Comentário do cliente'); if (!t(r.oport)) e.push('Oportunidade no PDV / anotação');
   }
   if (d.rota === 'CONQUISTA') {
@@ -319,22 +342,26 @@ function espelho() {
   if (d.rota === 'CHOPP') {
     out.push(['Acesso', [['Conseguiu acesso ao PDV?', sn(r.acesso)]].concat(r.acesso === 'N' ? [['Motivo', r.motivoSemAcesso]] : [])]);
     if (r.acesso === 'S') {
-      out.push(['Precificação', [['Precificação do chopp no cardápio?', sn(r.cardapio)]]]);
+      const ch0 = S.pacote.chop[d.cod] || { comod: [], real: [] };
+      out.push(['1. Comodato e meta da chopeira', (ch0.comod || []).map(x => [x[0] + ' (' + x[1] + ')', (x[5] < 0 ? 'Vencido' : x[5] <= DIAS_ALERTA_COMODATO ? 'Vence em ' + x[5] + ' dia(s)' : 'OK') + ' · vencimento ' + x[3] + (x[5] < 0 ? ' (há ' + (-x[5]) + ' dias)' : '')])
+        .concat(r.planoComodato ? [['Plano de ação do comodato', r.planoComodato + ' – ' + (r.planoComodatoTxt || '')]] : [])
+        .concat(ch0.meta ? [['Meta x real ' + nomeMes(0), (ch0.real[0] >= ch0.meta ? 'Bateu' : 'Abaixo') + ': ' + n1(ch0.real[0]) + ' de ' + n1(ch0.meta) + ' (' + Math.round(ch0.real[0] / ch0.meta * 100) + '%)'],
+          ['Histórico', `${nomeMes(1)} ${n1(ch0.real[1])} · ${nomeMes(2)} ${n1(ch0.real[2])} · ${nomeMes(3)} ${n1(ch0.real[3])}`]] : [['Meta da chopeira', 'Sem meta cadastrada']])]);
+      const mc = marcasCardapio(d.cod), cp = r.cardapioPrecos || {}, man = r.cardapioManual || {};
+      out.push(['2. Precificação', [['Precificação do chopp no cardápio?', sn(r.cardapio)]]
+        .concat(r.cardapio === 'S' ? (mc.length ? mc.map(m => [`Cardápio: ${m.marca} ${m.litros}L`, rs(num(cp[m.cod])) + '/L']) : [[`Cardápio: ${man.marca || '–'}${man.litros ? ' ' + man.litros + 'L' : ''}`, rs(num(man.precoL)) + '/L']]) : [])
+        .concat(r.cardapio === 'N' ? [['Por que não está no cardápio', r.motivoSemCardapio]] : [])
+        .concat([['Trabalha com chopp da concorrência?', sn(r.concorrencia)]])
+        .concat(r.concorrencia === 'S' ? r.conc.filter(c => c.marca).map(c => ['Concorrência: ' + (c.marca === 'Outra' ? c.outra : c.marca), `${c.litros ? c.litros + 'L · ' : ''}${rs(num(c.precoL))}/L`]) : [])]);
       const l = choppDoPdv(d.cod);
-      out.push(['Chopp da casa (EXP)', l.length ? [].concat(...l.map(m => { const x = r.marcas[m.cod] || {}, copo = num(x.copo), pc = num(x.precoCopo), lp = copo && pc ? pc / (copo / 1000) : null;
+      out.push(['3. Chopp da casa (EXP)', l.length ? [].concat(...l.map(m => { const x = r.marcas[m.cod] || {}, copo = num(x.copo), pc = num(x.precoCopo), lp = copo && pc ? pc / (copo / 1000) : null;
         const base = [[`${m.marca} ${m.litros}L`, `${m.aderido ? 'ADERIDO' : 'NÃO ADERIDO'} (tab ${m.tab}) · barril ${rs(m.preco)} · ${rs(m.litro)}/L · última compra ${m.ult}`]];
         return m.noMes ? base.concat([[`${m.marca}: copo`, copo ? `${copo} ml a ${rs(pc)} = ${rs(lp)}/L na ponta${lp && m.litro ? ' (margem ' + n1((lp - m.litro) / m.litro * 100) + '%)' : ''}` : '–']],
           m.aderido ? [[`${m.marca}: praticando o preço aderido?`, sn(x.praticando)]] : [])
           : base.concat([[`${m.marca}: ainda tem no PDV?`, sn(x.aindaTem)], [`${m.marca}: por que não compra mais?`, x.porque || '–']]); }))
         : [['Compras de chopp', 'Nenhuma nos últimos 3 meses'], ['Observação', r.obsSemCompra]]]);
-      out.push(['Concorrência', [['Trabalha com chopp da concorrência?', sn(r.concorrencia)]].concat(r.concorrencia === 'S' ? r.conc.filter(c => c.marca).map(c => [c.marca === 'Outra' ? c.outra : c.marca, `${c.litros ? c.litros + 'L · ' : ''}${rs(num(c.precoL))}/L`]) : [])]);
-      const ch = S.pacote.chop[d.cod] || { comod: [], real: [] };
-      out.push(['Comodato e meta da chopeira', (ch.comod || []).map(x => [x[0] + ' (' + x[1] + ')', (x[5] < 0 ? 'Vencido' : x[5] <= DIAS_ALERTA_COMODATO ? 'Vence em ' + x[5] + ' dia(s)' : 'OK') + ' · vencimento ' + x[3] + (x[5] < 0 ? ' (há ' + (-x[5]) + ' dias)' : '')])
-        .concat(r.planoComodato ? [['Plano de ação do comodato', r.planoComodato + ' – ' + (r.planoComodatoTxt || '')]] : [])
-        .concat(ch.meta ? [['Meta x real ' + nomeMes(0), (ch.real[0] >= ch.meta ? 'Bateu' : 'Abaixo') + ': ' + n1(ch.real[0]) + ' de ' + n1(ch.meta) + ' (' + Math.round(ch.real[0] / ch.meta * 100) + '%)'],
-          ['Histórico', `${nomeMes(1)} ${n1(ch.real[1])} · ${nomeMes(2)} ${n1(ch.real[2])} · ${nomeMes(3)} ${n1(ch.real[3])}`]] : [])]);
-      out.push(['Assepsia', [['Evidência da assepsia', temFoto('assepsia') ? 'Sim (foto)' : 'Não']]]);
-      out.push(['Fechamento', [['Comentário do cliente', r.comentario], ['Oportunidade / anotação', r.oport]]]);
+      out.push(['4. Assepsia', [['Evidência da assepsia', temFoto('assepsia') ? 'Sim (foto)' : 'Não'], ['Data e hora da execução', dataHora(r.assepsiaQuando)]]]);
+      out.push(['5. Fechamento', [['Comentário do cliente', r.comentario], ['Oportunidade / anotação', r.oport]]]);
     } else out.push(['Anotação', [['Oportunidade / anotação', r.oport]]]);
   }
   if (d.rota === 'CONQUISTA') out.push(['PDV Conquista', [['Motivo da visita', r.motivo === 'Outro' ? 'Outro: ' + r.motivoOutro : r.motivo], ['Volume de chopp (se trabalha)', r.volume || '–'], ['Descrição / oportunidade', r.descricao]]]);
@@ -412,7 +439,7 @@ document.addEventListener('change', async e => {
   if (t.dataset.foto) { for (const f of t.files) S.draft.fotos.push({ tipo: t.dataset.foto, dados: await comprimir(f) }); salvarRascunho(); const y = scrollY; render(); return scrollTo(0, y); }
   if (t.dataset.k) {
     setPath(R(), t.dataset.k, t.type === 'checkbox' ? t.checked : t.value); salvarRascunho();
-    if (t.type === 'radio' || t.tagName === 'SELECT' || t.type === 'checkbox') { const y = scrollY; render(); scrollTo(0, y); }
+    if (t.type === 'radio' || t.tagName === 'SELECT' || t.type === 'checkbox' || t.type === 'datetime-local') { const y = scrollY; render(); scrollTo(0, y); }
   }
 });
 iniciar();

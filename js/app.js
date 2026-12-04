@@ -284,8 +284,26 @@ function fChopp() {
   const hojeISO = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   h += card('3. Assepsia', fotoBtn('assepsia', 'Evidência da assepsia', true) +
     `<label class="num">Data da execução *<input type="date" data-k="assepsiaData" value="${esc(r.assepsiaData || '')}" max="${hojeISO}"></label>`);
-  h += card('4. Fechamento', texto('comentario', 'Comentário do cliente', '', true) + texto('oport', 'Oportunidade no PDV / anotação', '', true));
+  h += card('4. Fechamento', texto('comentario', 'Comentário do cliente', '', true) +
+    `<div class="chips">${COMENTARIOS_CHOPP.map(([t2, ex]) => `<button class="btn peq" data-acao="sugerir" data-k="comentario" data-v="${esc(ex)}">+ ${esc(t2)}</button>`).join('')}</div>` +
+    texto('oport', 'Oportunidade no PDV / anotação', '', true) +
+    `<button class="btn peq" data-acao="sugerir" data-k="oport" data-v="${esc(sugestaoOportChopp())}">✨ Preencher sugestão</button>`);
   return h;
+}
+// Oportunidades da visita de chopp: curtas e diretas, a partir do que a base e o usuário informaram
+function sugestaoOportChopp() {
+  const d = S.draft, r = R(), ch = S.pacote.chop[d.cod] || { meta: 0, real: [0], comod: [] }, out = [], lista = choppDoPdv(d.cod);
+  if (ch.meta && ch.real[0] < ch.meta) { const falta = ch.meta - ch.real[0]; out.push(`Bater a meta da chopeira: faltam ${n1(falta)} HL (≈ ${Math.ceil(falta / 0.3)} barril(is) de 30 L) em ${nomeMes(0)}`); }
+  (ch.comod || []).filter(x => semaforo(x[5]).plano).forEach(x => out.push(`${x[5] < 0 ? 'Regularizar comodato vencido' : 'Renovar comodato que vence'} em ${x[3]}`));
+  if (r.cardapio === 'N') out.push('Incluir o chopp no cardápio com preço');
+  const naoAd = lista.filter(m => m.noMes && m.tab !== '' && m.tab != null && !m.aderido).map(m => `${m.marca} ${m.litros}L`);
+  if (naoAd.length) out.push('Aderir à tabela de preço (459/349/350): ' + naoAd.join(', '));
+  const parou = lista.filter(m => !m.noMes && (r.marcas[m.cod] || {}).aindaTem !== 'S').map(m => `${m.marca} ${m.litros}L`);
+  if (parou.length) out.push('Recuperar a compra de ' + parou.join(', '));
+  const conc = r.concorrencia === 'S' ? r.conc.filter(c => c.marca).map(c => c.marca === 'Outra' ? c.outra : c.marca) : [];
+  if (conc.length) out.push('Converter o chopp da concorrência (' + conc.join(', ') + ')');
+  if (!lista.length) out.push('Positivar chopp: cliente sem compra nos últimos 3 meses');
+  return out.length ? out.join('. ') + '.' : 'PDV em dia: manter frequência de pedido e assepsia.';
 }
 const dataBR = v => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : (v || '–'); };
 /* ---- PDV CONQUISTA ---- */

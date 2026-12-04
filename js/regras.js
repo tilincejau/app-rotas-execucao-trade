@@ -35,6 +35,16 @@ const FLUXO_GELADEIRA = ['geladeira', 'Execução da geladeira', 'img/fluxos/gel
 const MOTIVOS_CONQUISTA = ['Cliente já trabalha com o chopp da concorrência', 'Cliente tem intenção de começar a trabalhar com o chopp', 'Oportunidade de ter Chopp da Casa', 'Outro'];
 const MARCAS_CONC = ['Brahma', 'Antarctica', 'Skol', 'Budweiser', 'Stella Artois', 'Spaten', 'Original', 'Itaipava', 'Petra', 'Colorado', 'Outra'];
 const PLANOS_COMODATO = ['Renovar o comodato', 'Recolher a chopeira', 'Outro'];
+// Respostas rápidas para o comentário do cliente (rota chopp): toque para inserir e ajuste se precisar
+const COMENTARIOS_CHOPP = [
+  ['Satisfeito', 'Cliente satisfeito com o chopp e o atendimento.'],
+  ['Preço', 'Cliente acha o preço do barril alto.'],
+  ['Giro baixo', 'Cliente relata giro baixo do chopp.'],
+  ['Chopeira', 'Cliente pediu manutenção/ajuste na chopeira.'],
+  ['Materiais', 'Cliente pediu materiais de serviço (copos, bolachas, espátula).'],
+  ['Assepsia', 'Cliente pediu assepsia com mais frequência.'],
+  ['Concorrência', 'Cliente recebeu proposta da concorrência.']
+];
 const DIAS_ALERTA_COMODATO = 60;   // vence em até 60 dias = amarelo
 
 const NOMES_FDS = {

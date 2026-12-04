@@ -251,7 +251,7 @@ function fChopp() {
       ${pergunta('Plano de ação do comodato', radio('planoComodato', PLANOS_COMODATO))}${texto('planoComodatoTxt', 'Detalhe do plano', 'Ex.: levar contrato para assinatura até dd/mm', true)}` : '')
     : '<small>Nenhum comodato de chopeira na base.</small>') +
     `<h4 style="margin:12px 0 4px">Meta da chopeira</h4>` +
-    (ch.meta ? `<div class="grid4"><span>Meta do mês<b>${n1(ch.meta)}</b></span><span>Real ${nomeMes(0)}<b class="${ch.real[0] >= ch.meta ? 'sobe' : 'erro'}">${n1(ch.real[0])} (${pct}%)</b></span>
+    (ch.meta ? `<small class="dica">Em HL (1 barril de 30 L = 0,3 HL · 50 L = 0,5 HL).</small><div class="grid4"><span>Meta do mês<b>${n1(ch.meta)} HL</b></span><span>Real ${nomeMes(0)}<b class="${ch.real[0] >= ch.meta ? 'sobe' : 'erro'}">${n1(ch.real[0])} HL (${pct}%)</b></span>
       <span>${nomeMes(1)}<b>${n1(ch.real[1])}</b></span><span>${nomeMes(2)}<b>${n1(ch.real[2])}</b></span><span>${nomeMes(3)}<b>${n1(ch.real[3])}</b></span></div>
       <small>${ch.real[0] >= ch.meta ? '✔ Bateu a meta da chopeira.' : 'Abaixo da meta: o mês ainda está em andamento.'}</small>` : '<small>Sem meta cadastrada (aba chopeiras_giro).</small>'));
   // 2. precificação: cardápio + concorrência
@@ -260,8 +260,8 @@ function fChopp() {
     (r.cardapio === 'S' ? (mc.length ? mc.map(m => `<div class="lin conc">
         <label class="num">Marca<input type="text" value="${esc(m.marca)}" disabled></label>
         <label class="num">Barril<input type="text" value="${esc(m.litros)}L" disabled></label>
-        ${linhaTxt(`cardapioPrecos.${m.cod}`, 'Preço R$/L *', 'ex.: 12,90', 'number')}</div>`).join('') + '<p class="dica">Marca e barril vêm automáticos do chopp que o cliente compra (EXP).</p>'
-      : `<div class="aviso info">Nenhuma compra de chopp nos últimos 3 meses no EXP: informe a marca do cardápio.</div><div class="lin conc">${linhaTxt('cardapioManual.marca', 'Marca *')}
+        ${linhaTxt(`cardapioPrecos.${m.cod}`, 'Preço R$/L *', 'ex.: 12,90', 'number')}</div>`).join('') + '<p class="dica">Marca e barril vêm automáticos do chopp que o cliente compra.</p>'
+      : `<div class="aviso info">Nenhuma compra de chopp nos últimos 3 meses: informe a marca do cardápio.</div><div class="lin conc">${linhaTxt('cardapioManual.marca', 'Marca *')}
         <label class="num">Barril<select data-k="cardapioManual.litros"><option value="">–</option>${['30', '50'].map(l => `<option ${(r.cardapioManual || {}).litros === l ? 'selected' : ''} value="${l}">${l}L</option>`).join('')}</select></label>
         ${linhaTxt('cardapioManual.precoL', 'Preço R$/L *', 'ex.: 12,90', 'number')}</div>`) + fotoBtn('cardapio', 'Foto do cardápio', true)
       : r.cardapio === 'N' ? texto('motivoSemCardapio', 'Por que não está precificado no cardápio?', 'Ex.: cardápio desatualizado, cliente não quis...', true) : '') +
@@ -276,7 +276,7 @@ function fChopp() {
     const k = 'marcas.' + m.cod, x = r.marcas[m.cod] || {}, copo = num(x.copo), pc = num(x.precoCopo), litroPonta = copo && pc ? pc / (copo / 1000) : null;
     const margem = litroPonta && m.litro ? (litroPonta - m.litro) / m.litro * 100 : null;
     const meses = [[4, 2], [2, 1], [1, 0]].map(([b, i]) => `<i class="mes ${m.bits & b ? 'on' : ''}">${nomeMes(i)}</i>`).join('');
-    return `<div class="card marca ${m.noMes ? '' : 'antiga'}"><div class="lin sp"><b>${esc(m.marca)} ${m.litros}L</b><span class="tag ${m.aderido ? 'ok' : 'alerta'}">${m.aderido ? 'ADERIDO' : 'NÃO ADERIDO'} · tab ${esc(m.tab)}</span></div>
+    return `<div class="card marca ${m.noMes ? '' : 'antiga'}"><div class="lin sp"><b>${esc(m.marca)} ${m.litros}L</b>${m.tab === '' || m.tab == null ? '<span class="tag">sem dado do EXP</span>' : `<span class="tag ${m.aderido ? 'ok' : 'alerta'}">${m.aderido ? 'ADERIDO' : 'NÃO ADERIDO'} · tab ${esc(m.tab)}</span>`}</div>
       <div class="meses">${meses}<small>última compra ${esc(m.ult)} · ${n1(m.qtd[0])} barril(is) em ${nomeMes(0)}</small></div>
       <div class="grid4"><span>Preço barril<b>${rs(m.preco)}</b></span><span>Preço por litro<b>${rs(m.litro)}</b></span><span>Na ponta (R$/L)<b>${rs(litroPonta)}</b></span></div>
       ${m.noMes ? `<div class="lin">${linhaTxt(k + '.copo', 'Volume do copo (ml) *', 'ex.: 300', 'number')}${linhaTxt(k + '.precoCopo', 'Preço do copo R$ *', 'ex.: 9,90', 'number')}</div>
@@ -285,8 +285,8 @@ function fChopp() {
         : `<div class="aviso alerta">Comprou em ${[[4, 2], [2, 1]].filter(([b]) => m.bits & b).map(([, i]) => nomeMes(i)).join('/')}, mas ainda não em ${nomeMes(0)}.</div>
         ${pergunta('Ainda tem essa marca no PDV?', radio(k + '.aindaTem', SN))}${texto(k + '.porque', 'Por que não compra mais?', 'Ex.: giro baixo, preço, concorrência...', true)}`}</div>`;
   }).join('');
-  h += card('3. Chopp da casa – marcas que o cliente trabalha', lista.length ? `<p class="dica">Vem do EXP (últimos 3 meses). Aderido = Tab. Preço 459, 349 ou 350. Preço por litro = preço do barril ÷ litros.</p>${linhas}`
-    : '<div class="aviso info">Nenhuma compra de chopp nos últimos 3 meses no EXP.</div>' + texto('obsSemCompra', 'Observação', 'Por que o cliente não comprou chopp?', true));
+  h += card('3. Chopp da casa – marcas que o cliente trabalha', lista.length ? `<p class="dica">Compras dos últimos 3 meses (vendas + EXP). Aderido = Tab. Preço 459, 349 ou 350 (vem do EXP). Preço por litro = preço do barril ÷ litros.</p>${linhas}`
+    : '<div class="aviso info">Nenhuma compra de chopp nos últimos 3 meses.</div>' + texto('obsSemCompra', 'Observação', 'Por que o cliente não comprou chopp?', true));
   // 4. assepsia
   h += card('4. Assepsia', fotoBtn('assepsia', 'Evidência da assepsia', true) +
     `<label class="num">Data e hora da execução *<input type="datetime-local" data-k="assepsiaQuando" value="${esc(r.assepsiaQuando || '')}" max="${new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16)}"></label>`);
@@ -355,7 +355,7 @@ function espelho() {
         .concat(r.concorrencia === 'S' ? r.conc.filter(c => c.marca).map(c => ['Concorrência: ' + (c.marca === 'Outra' ? c.outra : c.marca), `${c.litros ? c.litros + 'L · ' : ''}${rs(num(c.precoL))}/L`]) : [])]);
       const l = choppDoPdv(d.cod);
       out.push(['3. Chopp da casa (EXP)', l.length ? [].concat(...l.map(m => { const x = r.marcas[m.cod] || {}, copo = num(x.copo), pc = num(x.precoCopo), lp = copo && pc ? pc / (copo / 1000) : null;
-        const base = [[`${m.marca} ${m.litros}L`, `${m.aderido ? 'ADERIDO' : 'NÃO ADERIDO'} (tab ${m.tab}) · barril ${rs(m.preco)} · ${rs(m.litro)}/L · última compra ${m.ult}`]];
+        const base = [[`${m.marca} ${m.litros}L`, `${m.tab === '' || m.tab == null ? 'sem dado do EXP' : (m.aderido ? 'ADERIDO' : 'NÃO ADERIDO') + ' (tab ' + m.tab + ')'} · barril ${rs(m.preco)} · ${rs(m.litro)}/L · última compra ${m.ult}`]];
         return m.noMes ? base.concat([[`${m.marca}: copo`, copo ? `${copo} ml a ${rs(pc)} = ${rs(lp)}/L na ponta${lp && m.litro ? ' (margem ' + n1((lp - m.litro) / m.litro * 100) + '%)' : ''}` : '–']],
           m.aderido ? [[`${m.marca}: praticando o preço aderido?`, sn(x.praticando)]] : [])
           : base.concat([[`${m.marca}: ainda tem no PDV?`, sn(x.aindaTem)], [`${m.marca}: por que não compra mais?`, x.porque || '–']]); }))

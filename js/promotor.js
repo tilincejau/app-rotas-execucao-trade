@@ -81,7 +81,7 @@ function ppFds() {
     <div class="card fdsant lin sp"><div><small>${nomeMes(1)} (mês anterior)</small><b>${n1(c.antPts)}/${n1(c.meta)} pts · ${c.antOk}/${c.total} itens</b></div>
       <span class="tag ${dif > 0 ? 'ok' : dif < 0 ? 'alerta' : ''}">${dif > 0 ? `▲ ${nomeMes(0)} já supera em ${n1(dif)} pts` : dif < 0 ? `faltam ${n1(-dif)} pts p/ igualar ${nomeMes(1)}` : `= igual a ${nomeMes(1)}`}</span></div>
     ${recompra.length ? `<div class="aviso info">Recompra: ${recompra.map(x => esc(NOMES_FDS[x[0]] || x[0])).join(', ')} – comprado(s) em ${nomeMes(1)} e ainda não em ${nomeMes(0)}.</div>` : ''}
-    <p class="dica">Vem automático da aba FDS e das vendas. Assinale onde cada item está exposto (gôndola e/ou geladeira). Se um item faltante foi encontrado na loja, marque "visto no PDV".</p>
+    <p class="dica">Vem automático da aba FDS e das vendas. Assinale onde cada item está exposto (gôndola e/ou geladeira). Marque "visto no PDV" nos itens que encontrou na loja.</p>
     <ul class="lista fds">${l.map(x => { const v = r.fds[x[0]] || {};
       return `<li class="${x[1] ? 'okk' : 'falta'}">${imgFds(x[0], prods[x[0]])}
       <div style="flex:1"><b>${esc(NOMES_FDS[x[0]] || x[0])}</b> <small>(${esc(x[0])})</small>
@@ -89,7 +89,7 @@ function ppFds() {
         <div class="lin" style="gap:10px;flex-wrap:wrap;margin-top:4px">
           <label class="chk"><input type="checkbox" data-k="fds.${x[0]}.gondola" ${v.gondola ? 'checked' : ''}> Gôndola</label>
           <label class="chk"><input type="checkbox" data-k="fds.${x[0]}.geladeira" ${v.geladeira ? 'checked' : ''}> Geladeira</label>
-          ${!x[1] ? `<label class="chk"><input type="checkbox" data-k="fdsVisto.${x[0]}" ${r.fdsVisto[x[0]] ? 'checked' : ''}> visto no PDV</label>` : ''}</div></div>
+          <label class="chk"><input type="checkbox" data-k="fdsVisto.${x[0]}" ${r.fdsVisto[x[0]] ? 'checked' : ''}> visto no PDV</label></div></div>
       <span class="pts">${n1(x[3])}/${n1(x[2])}<small class="ant ${x[4] ? 'sobe' : 'erro'}">${nomeMes(1)} ${x[4] ? '✔' : '✘'}</small></span></li>`; }).join('')}</ul>`;
 }
 /* 2. VISIBILIDADE */
@@ -112,7 +112,7 @@ function ppAtivos() {
     <div class="card"><b>${promTemGel() ? 'Posicionamento de nossos produtos' : 'Refrigeração (PDV sem geladeira da Cia)'}</b>
       ${perg.map(([k, t, p]) => `<div class="item"><span>${t} (${p} pts)</span>${sim('ativos.' + k)}</div>`).join('')}
       <div class="lin sp" style="margin-top:8px"><span>Pontuação</span><span class="pts">${promCalcAtivos()}/100</span></div></div>
-    ${promTemGel() ? `${fotoBtn('geladeira', 'Foto da geladeira', true)}
+    ${promTemGel() ? `
       ${card('🧊 ' + FLUXO_GELADEIRA[1], `<a href="${FLUXO_GELADEIRA[2]}" target="_blank"><img class="ref" src="${FLUXO_GELADEIRA[2]}" alt=""></a><small class="dica">Toque na imagem para ampliar.</small>
         ${pergunta('Conseguiu realizar a execução da geladeira?', radio('fluxos.geladeira.res', ['Sim', 'Não', 'Outro']))}
         ${fx === 'Outro' ? linhaTxt('fluxos.geladeira.outro', 'Descreva *') : ''}${fx === 'Não' ? linhaTxt('fluxos.geladeira.motivo', 'Por quê? *') : ''}
@@ -233,7 +233,7 @@ function validarProm(i) {
   const r = R(), e = [], txt = (v, n = 10) => String(v || '').trim().length >= n, id = PASSOS_PROM[i].id;
   if (id === 'ativos') {
     if ((promTemGel() ? POSIC_GELADEIRA : REFRIG_SEM_GEL).some(([k]) => !r.ativos[k])) e.push(promTemGel() ? 'Responda as perguntas de posicionamento da geladeira' : 'Responda as perguntas de refrigeração');
-    if (promTemGel()) { if (!temFoto('geladeira')) e.push('Foto da geladeira'); validarFluxo('geladeira', 'Execução da geladeira', e); }
+    if (promTemGel()) validarFluxo('geladeira', 'Execução da geladeira', e);   // a foto da geladeira é a da execução
   }
   if (id === 'skus') {
     const pend = promAConfirmar().filter(s => !(r.skusConf || {})[s[0]]).length;
@@ -262,7 +262,7 @@ function espelhoProm() {
   out.push(['Nota do PDV (4Ps)', [['Nota', String(n1(promNota()))], ['Presença 50% · Visibilidade 30% · Posicionamento 10% · Preço 10%',
     `FDS ${n1(f.real)}/${n1(f.meta)} · visib. ${promCalcVisib()} · ${promTemGel() ? 'geladeira' : 'refrigeração'} ${promCalcAtivos()} · preço ${promCalcPreco() ?? '–'}`]]]);
   out.push(['1. Presença (FDS) – ' + n1(f.real) + '/' + n1(f.meta) + ' pts · ' + nomeMes(1) + ': ' + n1(f.antPts) + ' pts', promFds().map(x => { const v = r.fds[x[0]] || {};
-    return [NOMES_FDS[x[0]] || x[0], `${x[1] ? 'Realizado' : r.fdsVisto[x[0]] ? 'Visto no PDV' : 'Falta'} ${n1(x[3])}/${n1(x[2])} · ${nomeMes(1)} ${x[4] ? '✔' : '✘'} · exposto: ${[v.gondola ? 'gôndola' : '', v.geladeira ? 'geladeira' : ''].filter(Boolean).join(' e ') || '–'}${(prods[x[0]] || []).length ? ' · ' + prods[x[0]].map(p => p[1]).join('; ') : ''}`]; })]);
+    return [NOMES_FDS[x[0]] || x[0], `${x[1] ? 'Realizado' + (r.fdsVisto[x[0]] ? ' · visto no PDV' : '') : r.fdsVisto[x[0]] ? 'Visto no PDV' : 'Falta'} ${n1(x[3])}/${n1(x[2])} · ${nomeMes(1)} ${x[4] ? '✔' : '✘'} · exposto: ${[v.gondola ? 'gôndola' : '', v.geladeira ? 'geladeira' : ''].filter(Boolean).join(' e ') || '–'}${(prods[x[0]] || []).length ? ' · ' + prods[x[0]].map(p => p[1]).join('; ') : ''}`]; })]);
   out.push(['2. Visibilidade (' + (CANAL_PARA_VISIB[S.draft.canal] || 'DEMAIS') + ') – ' + promCalcVisib() + '/100', promVisibItens().map((x, i) => [x[0], (r.visib[i] ? 'Sim' : 'Não') + ` (${x[1]} pts)`])]);
   const gx = r.fluxos.geladeira || {};
   out.push(['3. Ativos – ' + (promTemGel() ? 'com geladeira da Cia' : 'sem geladeira da Cia') + ' · ' + promCalcAtivos() + '/100',

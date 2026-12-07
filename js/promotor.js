@@ -64,7 +64,7 @@ function tPromotor() {
   const d = S.draft, p = PASSOS_PROM[S.passo || 0];
   const corpo = { fds: ppFds, visib: ppVisib, ativos: ppAtivos, skus: ppSkus, exec: ppExec, analise: ppAnalise, rev: ppRev }[p.id]();
   return `<section class="visita"><button class="voltar" data-acao="sairVisita">‹ Resumo (a visita fica salva)</button>
-    <div class="card pdvcab"><b>${esc(d.cod)} – ${esc(d.fantasia)}</b><small>🛒 Promotor · ${esc(d.canal)} · ${esc(d.cidade)} · vend ${esc(d.vend)}${d.fixo ? ' · 📌 fixo ' + esc(d.fixo) : ''}</small></div>
+    <div class="card pdvcab"><b>${esc(d.cod)} – ${esc(d.fantasia)}</b><small>👤 ${esc(S.usuario.nome || S.usuario.login)} · 🛒 Promotor · ${esc(d.canal)} · ${esc(d.cidade)} · vend ${esc(d.vend)}${d.fixo ? ' · 📌 fixo ' + esc(d.fixo) : ''}</small></div>
     <nav class="passos">${PASSOS_PROM.map((x, i) => `<button class="${i === S.passo ? 'at' : i < S.passo ? 'ok' : ''}" data-acao="passo" data-v="${i}">${i + 1}<span>${x.nome}</span></button>`).join('')}</nav>
     <h2>${S.passo + 1}. ${p.id === 'fds' ? 'P de Presença (FDS)' : p.id === 'analise' ? 'Análise – alavancas do promotor' : p.nome}</h2>
     ${corpo}<div id="erros"></div>
@@ -281,6 +281,13 @@ function espelhoProm() {
   out.push(['6. Análise', [['Alavancas trabalhadas', r.alavancas], ['Pontos fortes', r.fortes], ['Oportunidades', r.oport], ['Produto vencido / próximo ao vencimento', snx(r.vencido)]]
     .concat(r.vencido === 'S' ? [['Enviou no grupo AS + PROMOTOR', snx(r.enviouGrupo)]] : []).concat(r.obsGeral ? [['Observação geral', r.obsGeral]] : [])]);
   return out;
+}
+// Grade do FDS para o PDF (com os códigos dos produtos para a imagem): [nome, ok|visto|falta, pontos, meta, exposto, [códigos], comprou no mês anterior]
+function gradeFdsProm() {
+  const r = R(), prods = (S.pacote.fdsProdutos || {})[pCod()] || {};
+  return promFds().map(x => { const v = r.fds[x[0]] || {};
+    return [NOMES_FDS[x[0]] || x[0], x[1] ? 'ok' : r.fdsVisto[x[0]] ? 'visto' : 'falta', x[3], x[2], [v.gondola ? 'gôndola' : '', v.geladeira ? 'geladeira' : ''].filter(Boolean).join(' e '),
+      [...(prods[x[0]] || []).map(p => p[0]), ...((S.pacote.fdsRepresentantes || {})[x[0]] || [])].slice(0, 4), x[4] ? 1 : 0]; });
 }
 const resumoProm = () => { const f = promCalcFds(); return `Nota ${n1(promNota())} · FDS ${n1(f.real)}/${n1(f.meta)} · visib ${promCalcVisib()} · SKUs ${promSkusPresentes().length} · ` +
   promFluxos().filter(x => x.comprou).map(x => x.nome + ': ' + ((R().fluxos[x.k] || {}).res || '–')).join(' · '); };

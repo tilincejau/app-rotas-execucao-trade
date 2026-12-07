@@ -225,7 +225,7 @@ function tVisita() {
   const d = S.draft, rt = ROTAS[d.rota], erros = validar();
   const corpo = d.rota === 'CHOPP' ? fChopp() : d.rota === 'CONQUISTA' ? fConquista() : '';
   return `<section class="visita"><button class="voltar" data-acao="sairVisita">‹ Resumo (a visita fica salva)</button>
-    <div class="card pdvcab"><b>${esc(d.cod)} – ${esc(d.fantasia)}</b><small>${rt.icone} ${esc(rt.nome)} · ${esc(d.canal)} · ${esc(d.cidade)} · vend ${esc(d.vend)} · sup ${esc(d.sup)} · ${esc(d.dia)}</small></div>
+    <div class="card pdvcab"><b>${esc(d.cod)} – ${esc(d.fantasia)}</b><small>👤 ${esc(S.usuario.nome || S.usuario.login)} · ${rt.icone} ${esc(rt.nome)} · ${esc(d.canal)} · ${esc(d.cidade)} · vend ${esc(d.vend)} · sup ${esc(d.sup)} · ${esc(d.dia)}</small></div>
     ${corpo}
     ${erros.length ? `<div class="aviso erro"><b>Falta preencher:</b><ul>${erros.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>` : '<div class="aviso ok">Tudo certo! A visita fica salva no aparelho e é enviada quando houver internet.</div>'}
     <div class="navfix"><button class="btn" data-acao="sairVisita">Sair</button><button class="btn pri" data-acao="salvar">Salvar visita ✔</button></div></section>`;
@@ -387,7 +387,9 @@ function resumoTxt() {
 }
 async function salvarVisita() {
   const e = validar(); if (e.length) { alert('Falta preencher:\n- ' + e.join('\n- ')); return; }
-  const d = S.draft; d.espelho = espelho(); d.resumoTxt = resumoTxt(); d.respostas = d.r;
+  const d = S.draft; d.espelho = espelho(); d.resumoTxt = resumoTxt();
+  if (d.rota === 'PROMOTOR') d.r.fdsGrade = gradeFdsProm();   // imagens do FDS no PDF
+  d.respostas = d.r;
   S.outbox.push(d); await DB.set('outbox', S.outbox);
   S.draft = null; await DB.del('rascunho'); S.tela = 'resumo'; render(); scrollTo(0, 0); sincronizar();
 }

@@ -274,12 +274,7 @@ function fChopp() {
   h += card('2. Precificação', pergunta('Cliente possui a precificação do chopp no cardápio?', radio('cardapio', SN)) +
     (r.cardapio === 'N' ? texto('motivoSemCardapio', 'Por que não está precificado no cardápio?', 'Ex.: cardápio desatualizado, cliente não quis...', true) : '') +
     (r.cardapio ? chopCasa : '') + (r.cardapio === 'S' ? fotoBtn('cardapio', 'Foto do cardápio', true) : '') +
-    `<div style="margin-top:14px">${pergunta('Cliente trabalha com outro chopp da concorrência?', radio('concorrencia', SN))}</div>` +
-    (r.concorrencia === 'S' ? r.conc.map((c, i) => `<div class="lin conc">
-      <label class="num">Marca${i ? '' : ' *'}<select data-k="conc.${i}.marca"><option value="">–</option>${MARCAS_CONC.map(m => `<option ${c.marca === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
-      ${c.marca === 'Outra' ? linhaTxt(`conc.${i}.outra`, 'Qual?') : ''}
-      <label class="num">Barril<select data-k="conc.${i}.litros"><option value="">–</option>${['30', '50'].map(l => `<option ${c.litros === l ? 'selected' : ''} value="${l}">${l}L</option>`).join('')}</select></label>
-      ${linhaTxt(`conc.${i}.precoL`, 'Preço R$/L' + (i ? '' : ' *'), 'ex.: 12,90', 'number')}</div>`).join('') : ''));
+    `<div style="margin-top:14px">${blocoConcorrencia()}</div>`);
   // 3. assepsia
   const hojeISO = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
   h += card('3. Assepsia', fotoBtn('assepsia', 'Evidência da assepsia', true) +
@@ -307,10 +302,29 @@ function sugestaoOportChopp() {
 }
 const dataBR = v => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${m[3]}/${m[2]}/${m[1]}` : (v || '–'); };
 /* ---- PDV CONQUISTA ---- */
+// Concorrência (rotina chopp e PDV Conquista): até 3 marcas; preço do barril = litros x R$/L (automático)
+const precoBarrilConc = c => { const l = num(c.litros), p = num(c.precoL); return l && p ? l * p : null; };
+function blocoConcorrencia() {
+  const r = R(); r.conc = r.conc && r.conc.length ? r.conc : [{}, {}, {}];
+  return pergunta('Cliente trabalha com outro chopp da concorrência?', radio('concorrencia', SN)) +
+    (r.concorrencia === 'S' ? r.conc.map((c, i) => `<div class="lin conc">
+      <label class="num">Marca${i ? '' : ' *'}<select data-k="conc.${i}.marca"><option value="">–</option>${MARCAS_CONC.map(m => `<option ${c.marca === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+      ${c.marca === 'Outra' ? linhaTxt(`conc.${i}.outra`, 'Qual?') : ''}
+      <label class="num">Barril${i ? '' : ' *'}<select data-k="conc.${i}.litros"><option value="">–</option>${['30', '50'].map(l => `<option ${c.litros === l ? 'selected' : ''} value="${l}">${l}L</option>`).join('')}</select></label>
+      ${linhaTxt(`conc.${i}.precoL`, 'Preço R$/L' + (i ? '' : ' *'), 'ex.: 12,90', 'number')}
+      <label class="num">Preço do barril<input type="text" value="${precoBarrilConc(c) ? rs(precoBarrilConc(c)) : '–'}" disabled></label></div>`).join('') +
+      '<p class="dica">Preço do barril = litragem x preço por litro (automático).</p>' : '');
+}
+const concTxt = c => `${c.litros ? c.litros + 'L · ' : ''}${rs(num(c.precoL))}/L${precoBarrilConc(c) ? ' · barril ' + rs(precoBarrilConc(c)) : ''}`;
+function validarConc(r, e) {
+  if (!r.concorrencia) e.push('Chopp da concorrência');
+  else if (r.concorrencia === 'S' && !((r.conc || [])[0] || {}).marca) e.push('Marca da concorrência');
+  else if (r.concorrencia === 'S' && (!num(r.conc[0].litros) || !num(r.conc[0].precoL))) e.push('Barril e preço por litro da concorrência');
+}
 function fConquista() {
   const r = R();
   return card('Motivo da visita', radio('motivo', MOTIVOS_CONQUISTA) + (r.motivo === 'Outro' ? texto('motivoOutro', 'Qual?', '', true) : '')) +
-    card('Chopp no PDV', linhaTxt('volume', 'Se o cliente trabalha com chopp, qual o volume?', 'ex.: 4 barris de 50L por mês')) +
+    card('Chopp no PDV', linhaTxt('volume', 'Se o cliente trabalha com chopp, qual o volume?', 'ex.: 4 barris de 50L por mês') + '<div style="margin-top:12px"></div>' + blocoConcorrencia()) +
     card('Oportunidade', texto('descricao', 'Descrição / oportunidade identificada', '', true) + fotoBtn('fachada', 'Foto do PDV'));
 }
 
@@ -332,7 +346,7 @@ function validar() {
       if (m.noMes) { if (m.aderido && !x.praticando) e.push(`${m.marca}: está praticando o preço aderido?`); }
       else { if (!x.aindaTem) e.push(`${m.marca}: ainda tem no PDV?`); if (!t(x.porque)) e.push(`${m.marca}: por que não compra mais?`); } });
     if (!lista.length && !t(r.obsSemCompra)) e.push('Observação: cliente sem compra de chopp');
-    if (!r.concorrencia) e.push('Chopp da concorrência'); else if (r.concorrencia === 'S' && !(r.conc[0].marca && num(r.conc[0].precoL))) e.push('Marca e preço por litro da concorrência');
+    validarConc(r, e);
     const com = (S.pacote.chop[d.cod] || {}).comod || [];
     if (com.some(x => semaforo(x[5]).plano) && (!r.planoComodato || !t(r.planoComodatoTxt))) e.push('Plano de ação do comodato');
     if (!temFoto('assepsia')) e.push('Foto da assepsia');
@@ -341,6 +355,7 @@ function validar() {
   }
   if (d.rota === 'CONQUISTA') {
     if (!r.motivo) e.push('Motivo da visita'); else if (r.motivo === 'Outro' && !t(r.motivoOutro)) e.push('Descreva o outro motivo');
+    validarConc(r, e);
     if (!t(r.descricao)) e.push('Descrição / oportunidade identificada');
   }
   if (d.rota === 'PROMOTOR') { garantirProm(); return validarPromTudo(); }
@@ -370,12 +385,14 @@ function espelho() {
           : [['Compras de chopp', 'Nenhuma nos últimos 3 meses'], ['Observação', r.obsSemCompra]]
             .concat(r.cardapio === 'S' ? [[`Cardápio: ${man.marca || '–'}${man.litros ? ' ' + man.litros + 'L' : ''}`, rs(num(man.precoL)) + '/L na ponta']] : []))
         .concat([['Trabalha com chopp da concorrência?', sn(r.concorrencia)]])
-        .concat(r.concorrencia === 'S' ? r.conc.filter(c => c.marca).map(c => ['Concorrência: ' + (c.marca === 'Outra' ? c.outra : c.marca), `${c.litros ? c.litros + 'L · ' : ''}${rs(num(c.precoL))}/L`]) : [])]);
+        .concat(r.concorrencia === 'S' ? r.conc.filter(c => c.marca).map(c => ['Concorrência: ' + (c.marca === 'Outra' ? c.outra : c.marca), concTxt(c)]) : [])]);
       out.push(['3. Assepsia', [['Evidência da assepsia', temFoto('assepsia') ? 'Sim (foto)' : 'Não'], ['Data da execução', dataBR(r.assepsiaData)]]]);
       out.push(['4. Fechamento', [['Comentário do cliente', r.comentario], ['Oportunidade / anotação', r.oport]]]);
     } else out.push(['Anotação', [['Oportunidade / anotação', r.oport]]]);
   }
-  if (d.rota === 'CONQUISTA') out.push(['PDV Conquista', [['Motivo da visita', r.motivo === 'Outro' ? 'Outro: ' + r.motivoOutro : r.motivo], ['Volume de chopp (se trabalha)', r.volume || '–'], ['Descrição / oportunidade', r.descricao]]]);
+  if (d.rota === 'CONQUISTA') out.push(['PDV Conquista', [['Motivo da visita', r.motivo === 'Outro' ? 'Outro: ' + r.motivoOutro : r.motivo], ['Volume de chopp (se trabalha)', r.volume || '–'], ['Trabalha com chopp da concorrência?', sn(r.concorrencia)]]
+    .concat(r.concorrencia === 'S' ? (r.conc || []).filter(c => c.marca).map(c => ['Concorrência: ' + (c.marca === 'Outra' ? c.outra : c.marca), concTxt(c)]) : [])
+    .concat([['Descrição / oportunidade', r.descricao]])]);
   if (d.rota === 'PROMOTOR') return espelhoProm();
   return out;
 }

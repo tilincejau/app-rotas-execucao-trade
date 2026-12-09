@@ -213,7 +213,7 @@ const radio = (path, opts) => { const v = getPath(R(), path); const vert = opts.
 const SN = [['S', 'Sim'], ['N', 'Não']];
 const pergunta = (txt, inner, req = true) => `<div class="campo"><b>${txt}${req ? ' *' : ''}</b>${inner}</div>`;
 const texto = (path, rot, ph = '', req) => `<label class="campo">${rot}${req ? ' *' : ''}<textarea data-k="${path}" rows="3" placeholder="${esc(ph)}">${esc(getPath(R(), path) || '')}</textarea></label>`;
-const linhaTxt = (path, rot, ph = '', tipo = 'text') => `<label class="num">${rot}<input type="${tipo}" ${tipo === 'number' ? 'inputmode="decimal" step="0.01"' : ''} data-k="${path}" value="${esc(getPath(R(), path) ?? '')}" placeholder="${esc(ph)}"></label>`;
+const linhaTxt = (path, rot, ph = '', tipo = 'text') => `<label class="num">${rot}<input type="${tipo === 'number' ? 'text' : tipo}" ${tipo === 'number' ? 'inputmode="decimal" data-num autocomplete="off"' : ''} data-k="${path}" value="${esc(getPath(R(), path) ?? '')}" placeholder="${esc(ph)}"></label>`;
 const fotoBtn = (tipo, rot, req) => { const fs = S.draft.fotos.filter(f => f.tipo === tipo);
   return `<div class="fotos">${fs.map(f => `<div class="mini"><img src="${f.dados}"><button data-acao="delFoto" data-v="${S.draft.fotos.indexOf(f)}">×</button></div>`).join('')}
     <label class="btn ${req && !fs.length ? 'falta-foto' : ''}">📷 ${rot}${req ? ' *' : ''}<input type="file" accept="image/*" capture="environment" data-foto="${tipo}" hidden></label></div>`; };
@@ -258,7 +258,7 @@ function fChopp() {
     return `<div class="card marca ${m.noMes ? '' : 'antiga'}"><div class="lin sp"><b>${esc(m.marca)} ${m.litros}L</b>${tag}</div>
       <div class="meses">${meses}<small>última compra ${esc(m.ult)} · ${n1(m.qtd[0])} barril(is) em ${nomeMes(0)}</small></div>
       <div class="grid4"><span>Preço barril<b>${rs(m.preco)}</b></span><span>Preço por litro<b>${rs(m.litro)}</b></span>
-        ${r.cardapio === 'S' && (m.noMes || x.aindaTem !== 'N') ? `<label class="num" style="margin:0">Na ponta (R$/L) *<input type="number" inputmode="decimal" step="0.01" data-k="${k}.ponta" value="${esc(x.ponta ?? '')}" placeholder="ex.: 32,90"></label>`
+        ${r.cardapio === 'S' && (m.noMes || x.aindaTem !== 'N') ? `<label class="num" style="margin:0">Na ponta (R$/L) *<input type="text" inputmode="decimal" data-num autocomplete="off" data-k="${k}.ponta" value="${esc(x.ponta ?? '')}" placeholder="ex.: 32,90"></label>`
           : `<span>Na ponta (R$/L)<b>${r.cardapio === 'S' ? 'não tem no PDV' : 'sem cardápio'}</b></span>`}</div>
       ${margem != null ? `<small>Margem do PDV sobre o custo por litro: <b class="${margem < 0 ? 'erro' : 'sobe'}">${n1(margem)}%</b></small>` : ''}
       ${m.noMes ? (m.aderido ? pergunta('Está praticando o preço aderido na ponta?', radio(k + '.praticando', SN)) : '')
@@ -462,7 +462,9 @@ document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.filtro === 'busca') { S.filtros.busca = t.value; S._focoBusca = true; clearTimeout(S._tb); S._tb = setTimeout(render, 250); return; }
   if (t.dataset.k && (t.tagName === 'TEXTAREA' || t.type === 'number' || t.type === 'text')) { setPath(R(), t.dataset.k, t.value); salvarRascunho();
-    if (t.type === 'number') { clearTimeout(S._tn); S._tn = setTimeout(() => { const y = scrollY, id = t.dataset.k; render(); scrollTo(0, y); const n = document.querySelector(`[data-k="${id}"]`); if (n) { n.focus(); try { n.setSelectionRange(n.value.length, n.value.length); } catch (_) {} } }, 700); } }
+    // campos de valor: atualiza os cálculos 0,7 s depois de parar de digitar, devolvendo o cursor exatamente onde estava
+    if (t.dataset.num !== undefined) { clearTimeout(S._tn); S._tn = setTimeout(() => { const y = scrollY, id = t.dataset.k, pos = t.selectionStart; render(); scrollTo(0, y);
+      const n = document.querySelector(`[data-k="${id}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} } }, 700); } }
 });
 document.addEventListener('change', async e => {
   const t = e.target;

@@ -304,14 +304,15 @@ const dataBR = v => { const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/
 /* ---- PDV CONQUISTA ---- */
 // Concorrência (rotina chopp e PDV Conquista): até 3 marcas; preço do barril = litros x R$/L (automático)
 const precoBarrilConc = c => { const l = num(c.litros), p = num(c.precoL); return l && p ? l * p : null; };
-function blocoConcorrencia() {
+function blocoConcorrencia(semPergunta) {
   const r = R(); r.conc = r.conc && r.conc.length ? r.conc : [{}, {}, {}];
-  return pergunta('Cliente trabalha com outro chopp da concorrência?', radio('concorrencia', SN)) +
-    (r.concorrencia === 'S' ? r.conc.map((c, i) => `<div class="lin conc">
-      <label class="num">Marca${i ? '' : ' *'}<select data-k="conc.${i}.marca"><option value="">–</option>${MARCAS_CONC.map(m => `<option ${c.marca === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+  const obrig = !semPergunta;   // no PDV Conquista as linhas são opcionais (o cliente pode não trabalhar com chopp)
+  return (semPergunta ? '' : pergunta('Cliente trabalha com outro chopp da concorrência?', radio('concorrencia', SN))) +
+    (semPergunta || r.concorrencia === 'S' ? r.conc.map((c, i) => `<div class="lin conc">
+      <label class="num">Marca${i || !obrig ? '' : ' *'}<select data-k="conc.${i}.marca"><option value="">–</option>${MARCAS_CONC.map(m => `<option ${c.marca === m ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
       ${c.marca === 'Outra' ? linhaTxt(`conc.${i}.outra`, 'Qual?') : ''}
-      <label class="num">Barril${i ? '' : ' *'}<select data-k="conc.${i}.litros"><option value="">–</option>${['30', '50'].map(l => `<option ${c.litros === l ? 'selected' : ''} value="${l}">${l}L</option>`).join('')}</select></label>
-      ${linhaTxt(`conc.${i}.precoL`, 'Preço R$/L' + (i ? '' : ' *'), 'ex.: 12,90', 'number')}
+      <label class="num">Barril${i || !obrig ? '' : ' *'}<select data-k="conc.${i}.litros"><option value="">–</option>${['30', '50'].map(l => `<option ${c.litros === l ? 'selected' : ''} value="${l}">${l}L</option>`).join('')}</select></label>
+      ${linhaTxt(`conc.${i}.precoL`, 'Preço R$/L' + (i || !obrig ? '' : ' *'), 'ex.: 12,90', 'number')}
       <label class="num">Preço do barril<input type="text" value="${precoBarrilConc(c) ? rs(precoBarrilConc(c)) : '–'}" disabled></label></div>`).join('') +
       '<p class="dica">Preço do barril = litragem x preço por litro (automático).</p>' : '');
 }
@@ -324,7 +325,7 @@ function validarConc(r, e) {
 function fConquista() {
   const r = R();
   return card('Motivo da visita', radio('motivo', MOTIVOS_CONQUISTA) + (r.motivo === 'Outro' ? texto('motivoOutro', 'Qual?', '', true) : '')) +
-    card('Chopp no PDV', linhaTxt('volume', 'Se o cliente trabalha com chopp, qual o volume?', 'ex.: 4 barris de 50L por mês') + '<div style="margin-top:12px"></div>' + blocoConcorrencia()) +
+    card('Chopp no PDV', '<p class="campo" style="margin:0 0 6px"><b>Se o cliente trabalha com chopp, qual o volume?</b></p><small class="dica">Preencha a marca, o barril e o preço por litro do chopp que ele trabalha (deixe em branco se não trabalha).</small>' + blocoConcorrencia(true)) +
     card('Oportunidade', texto('descricao', 'Descrição / oportunidade identificada', '', true) + fotoBtn('fachada', 'Foto do PDV'));
 }
 
@@ -355,7 +356,7 @@ function validar() {
   }
   if (d.rota === 'CONQUISTA') {
     if (!r.motivo) e.push('Motivo da visita'); else if (r.motivo === 'Outro' && !t(r.motivoOutro)) e.push('Descreva o outro motivo');
-    validarConc(r, e);
+    (r.conc || []).forEach((c, i) => { if (c.marca && (!num(c.litros) || !num(c.precoL))) e.push(`Chopp ${i + 1}: barril e preço por litro`); });
     if (!t(r.descricao)) e.push('Descrição / oportunidade identificada');
   }
   if (d.rota === 'PROMOTOR') { garantirProm(); return validarPromTudo(); }
@@ -390,8 +391,8 @@ function espelho() {
       out.push(['4. Fechamento', [['Comentário do cliente', r.comentario], ['Oportunidade / anotação', r.oport]]]);
     } else out.push(['Anotação', [['Oportunidade / anotação', r.oport]]]);
   }
-  if (d.rota === 'CONQUISTA') out.push(['PDV Conquista', [['Motivo da visita', r.motivo === 'Outro' ? 'Outro: ' + r.motivoOutro : r.motivo], ['Volume de chopp (se trabalha)', r.volume || '–'], ['Trabalha com chopp da concorrência?', sn(r.concorrencia)]]
-    .concat(r.concorrencia === 'S' ? (r.conc || []).filter(c => c.marca).map(c => ['Concorrência: ' + (c.marca === 'Outra' ? c.outra : c.marca), concTxt(c)]) : [])
+  if (d.rota === 'CONQUISTA') out.push(['PDV Conquista', [['Motivo da visita', r.motivo === 'Outro' ? 'Outro: ' + r.motivoOutro : r.motivo], ]
+    .concat((r.conc || []).filter(c => c.marca).length ? (r.conc || []).filter(c => c.marca).map(c => ['Chopp no PDV: ' + (c.marca === 'Outra' ? c.outra : c.marca), concTxt(c)]) : [['Chopp no PDV', r.volume || 'Não trabalha com chopp']])
     .concat([['Descrição / oportunidade', r.descricao]])]);
   if (d.rota === 'PROMOTOR') return espelhoProm();
   return out;

@@ -146,7 +146,8 @@ function mModalNovo() {
     return `<div class="modal" data-acao="mFechar"><div class="caixa"><h3>Novo material – ${esc(mk.nome)}</h3>
       <form id="mNovo" novalidate>
       <label>Seção *<select name="secao"><option value="">Selecione</option>${M.bd.secoes.map(s => `<option ${f.secao === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-      <label>Descrição do material *<input name="descricao" value="${esc(f.descricao || '')}" placeholder="Ex.: CARTAZ AMSTEL LATA 350ML"></label>
+      <label>Descrição do material *${f.secao ? `<span class="prefixo"><b>${esc(mPrefixo(f.secao))}</b><input name="descricao" value="${esc(f.descricao || '')}" placeholder="complete: LATA 350ML" autocomplete="off" autocapitalize="characters"></span>`
+        : '<input name="descricao" disabled placeholder="Escolha a seção primeiro">'}</label>
       <div class="campo"><b>Tipo *</b><div class="seg">${M.bd.tipos.map(t => `<label class="${f.tipo === t ? 'on' : ''}"><input type="radio" name="mtipo" value="${t}" ${f.tipo === t ? 'checked' : ''}>${t === 'SEMI-DURÁVEL' ? 'Semi-durável' : t.charAt(0) + t.slice(1).toLowerCase()}</label>`).join('')}</div></div>
       <div class="campo"><b>Foto *</b>${f.foto ? `<img class="ft-grande" src="${f.foto}" alt="">` : ''}<label class="btn">📷 ${f.foto ? 'Tirar outra foto' : 'Tirar foto'}<input type="file" accept="image/*" capture="environment" data-mfoto hidden></label></div>
       <label>Quantidade *<input name="qtd" type="text" inputmode="numeric" value="${esc(f.qtd || '')}" autocomplete="off"></label>
@@ -190,7 +191,9 @@ function mTMeusPedidos() {
 
 /* ---------------------------- eventos (ações m*) ---------------------------- */
 function mGuardarCar() { DB.set('m_carrinho', M.carrinho); }
-function mLerNovo(f, n) { n.secao = f.secao.value; n.descricao = f.descricao.value; n.qtd = f.qtd.value; const tp = f.querySelector('input[name=mtipo]:checked'); if (tp) n.tipo = tp.value; return n; }
+// Início fixo da descrição: SEÇÃO + MARCA (ex.: BANNER AMSTEL); o promotor só completa o resto
+const mPrefixo = secao => (String(secao || '').trim() + ' ' + mMarcaNome(M.marca)).toUpperCase();
+function mLerNovo(f, n) { n.secao = f.secao.value; n.descricao = f.descricao.disabled ? (n.descricao || '') : f.descricao.value; n.qtd = f.qtd.value; const tp = f.querySelector('input[name=mtipo]:checked'); if (tp) n.tipo = tp.value; return n; }
 document.addEventListener('submit', async e => {
   const f = e.target; if (f.id !== 'mMov' && f.id !== 'mNovo') return; e.preventDefault();
   if (f.id === 'mMov') {
@@ -202,7 +205,7 @@ document.addEventListener('submit', async e => {
   const n = mLerNovo(f, M.novo || {}); n.descricao = n.descricao.trim(); n.qtd = String(n.qtd).replace(/\D/g, ''); M.novo = n;
   const falta = [['seção', n.secao], ['descrição', n.descricao], ['tipo', n.tipo], ['foto', n.foto], ['quantidade', n.qtd]].filter(x => !x[1]).map(x => x[0]);
   if (falta.length) return alert('Falta preencher: ' + falta.join(', ') + '.');
-  const r = await mEnviar({ acao: 'm_novo_material', marca: M.marca, secao: n.secao, descricao: n.descricao, tipo: n.tipo, qtd: Number(n.qtd), foto: n.foto }, 'Material cadastrado.');
+  const r = await mEnviar({ acao: 'm_novo_material', marca: M.marca, secao: n.secao, descricao: mPrefixo(n.secao) + ' ' + n.descricao.toUpperCase(), tipo: n.tipo, qtd: Number(n.qtd), foto: n.foto }, 'Material cadastrado.');
   if (r) { M.novo = null; M.msg = { t: 'ok', m: `Material cadastrado (foto ${r.foto}).` }; render(); }
 });
 document.addEventListener('click', async e => {
@@ -253,5 +256,6 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   const t = e.target, f = document.getElementById('mNovo');
   if (t.dataset.mfoto !== undefined && t.files[0]) { const n = f ? mLerNovo(f, M.novo || {}) : (M.novo || {}); n.foto = await comprimir(t.files[0]); M.novo = n; return render(); }
-  if (t.name === 'mtipo' && f) { M.novo = mLerNovo(f, M.novo || {}); render(); }
+  if ((t.name === 'mtipo' || t.name === 'secao') && f) { M.novo = mLerNovo(f, M.novo || {}); render();
+    if (t.name === 'secao') { const d = document.querySelector('#mNovo input[name=descricao]'); if (d) d.focus(); } }
 });

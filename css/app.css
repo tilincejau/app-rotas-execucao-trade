@@ -186,3 +186,7 @@ img.ref{width:100%;border-radius:10px;border:1px solid var(--bd);margin-bottom:6
 /* merchandising na tela inicial */
 .merch-tit{margin:18px 0 6px;color:var(--v)}
 details.minhas{padding:10px 12px;margin:6px 0 10px}details.minhas summary{cursor:pointer;color:var(--v)}details.minhas .lista{margin-top:8px}
+/* descrição do novo material: início fixo (SEÇÃO MARCA) + o resto digitado */
+.prefixo{display:flex;align-items:stretch;border:1px solid var(--bd);border-radius:10px;background:#fff;overflow:hidden;margin-top:4px}
+.prefixo b{display:flex;align-items:center;padding:0 10px;background:var(--v2);color:var(--v);font-size:.9rem;white-space:nowrap;border-right:1px solid var(--bd)}
+.prefixo input{border:0!important;margin:0!important;flex:1;min-width:0;text-transform:uppercase;border-radius:0!important}

@@ -1,9 +1,10 @@
 /* MERCHANDISING dentro do Rotas de Campo
    Promotor (e gestão): estoque por marca (entrada, saída, ativar, novo material) e separação dos pedidos.
    Vendedor: catálogo, carrinho e meus pedidos. Ações do servidor: m_* (arquivo Merchan do Apps Script). */
-const M = { bd: null, aba: '', marca: null, busca: '', carrinho: {}, modal: null, msg: null, carregando: false, novo: null, _iniciado: false };
+const M = { visao: '', bd: null, aba: '', marca: null, busca: '', carrinho: {}, modal: null, msg: null, carregando: false, novo: null, _iniciado: false };
 const mAcesso = () => { const p = S.usuario && S.usuario.perfil; return !p ? '' : p === 'VENDEDOR' ? 'vend' : p === 'EXECUTIVO' ? '' : 'prom'; };
-const mVend = () => mAcesso() === 'vend';
+const mVend = () => mAcesso() === 'vend' || M.visao === 'vend';   // vendedor de verdade ou gestão olhando a visão do vendedor
+const mGestao = () => mAcesso() === 'prom' && S.usuario.perfil !== 'PROMOTOR';
 const mN0 = v => Number(v || 0).toLocaleString('pt-BR');
 const mAgora = () => new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 const mFoto = (id, w = 400) => id ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}` : '';
@@ -13,6 +14,17 @@ const mMarcaNome = m => String(m || '').replace(/^\s*\d+\s*-\s*/, '').trim().toU
 const mLogo = l => /^https?:/.test(l) ? l : 'img/logos/' + String(l).trim().replace(/^.*[\\/]/, '');
 const mSemAc = t => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const mTitulo = t => { t = String(t || '').trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };   // CARTAZ DE ILHA -> Cartaz de ilha
+const ICONE_MERCH = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" fill="#fff"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+// Cartões do merchandising na tela inicial (promotor/gestão). Gestão também vê a visão do vendedor.
+function mCardsInicio() {
+  if (mAcesso() !== 'prom') return '';
+  const n = M.pendProm != null ? M.pendProm : (M.bd && M.visao !== 'vend' ? (M.bd.pedidos || []).filter(p => p.status === 'PENDENTE').length : 0);
+  const card = (v, tit, sub, extra) => `<button class="card rota-card merch-card" data-acao="mAbrir" data-v="${v}"><span class="ic"><span class="ic-merch">${ICONE_MERCH}</span></span><b>${tit}</b>
+    <span class="big">${extra || ''}</span><small>${sub}</small></button>`;
+  return `<h3 class="merch-tit">Merchandising</h3><div class="cards-rota">
+    ${card('prom', 'Estoque e pedidos', n ? `<span class="am" style="font-weight:700">${n} pedido(s) de vendedor para separar</span>` : 'Materiais por marca e pedidos dos vendedores', n ? `<span class="pill-merch">${n}</span>` : '')}
+    ${mGestao() ? card('vend', 'Visão do vendedor', 'Catálogo, carrinho e pedidos como o vendedor vê') : ''}</div>`;
+}
 const mPendentes = () => M.bd ? (M.bd.pedidos || []).filter(p => p.status === (mVend() ? 'PRONTO' : 'PENDENTE')).length : 0;
 
 /* ---------------------------- dados ---------------------------- */
@@ -28,10 +40,11 @@ async function mIniciar() {
 async function mAtualizar(silencioso) {
   if (M.carregando || !S.token || !mAcesso()) return; M.carregando = true; if (!silencioso) render();
   try {
-    const r = await API.chamar({ acao: 'm_dados', token: S.token });
+    const visao = M.visao, r = await API.chamar({ acao: 'm_dados', token: S.token, visao });
+    if (visao !== M.visao) return;   // trocou de visão enquanto carregava
     if (r.erro === 'SESSAO_EXPIRADA') { M.carregando = false; return sair('Sessão expirada. Entre novamente.'); }
     if (!r.ok) throw new Error(r.erro);
-    mAvisar(M.bd, r.bd); M.bd = r.bd; await DB.set('m_bd', r.bd);
+    mAvisar(M.bd, r.bd); M.bd = r.bd; if (M.visao !== 'vend') { M.pendProm = mVend() ? 0 : (r.bd.pedidos || []).filter(p => p.status === 'PENDENTE').length; await DB.set('m_bd', r.bd); }
   } catch (e) { if (!silencioso) M.msg = { t: 'erro', m: e.message === 'OFFLINE' ? 'Sem internet: mostrando os últimos dados.' : e.message }; }
   finally { M.carregando = false; if (!M.modal || !silencioso) render(); }
 }
@@ -47,7 +60,7 @@ function mAvisar(antes, depois) {
 async function mEnviar(corpo, okMsg) {
   M.msg = { t: 'info', m: 'Salvando...' }; render();
   try {
-    const r = await API.chamar(Object.assign({ token: S.token }, corpo), 120000);
+    const r = await API.chamar(Object.assign({ token: S.token, visao: M.visao }, corpo), 120000);
     if (r.erro === 'SESSAO_EXPIRADA') { sair('Sessão expirada. Entre novamente.'); return null; }
     if (!r.ok) { M.msg = { t: 'erro', m: r.erro }; render(); return null; }
     M.modal = null; M.msg = { t: 'ok', m: okMsg }; await mAtualizar(true); render(); return r;
@@ -61,11 +74,11 @@ function tMerch() {
   const nCar = Object.values(M.carrinho).reduce((s, q) => s + q, 0);
   const abas = mVend() ? [['catalogo', '🛍️ Catálogo'], ['carrinho', `🛒 Carrinho${nCar ? ` (${nCar})` : ''}`], ['pedidos', `📦 Meus pedidos${prontos ? ` <b class="badge">${prontos}</b>` : ''}`]]
     : [['estoque', '📦 Estoque'], ['pedidos', `📝 Pedidos${pend ? ` <b class="badge">${pend}</b>` : ''}`]];
-  return `${mVend() ? '' : '<div style="padding:4px 14px 0"><button class="voltar" data-acao="ir" data-v="resumo">‹ Início</button></div>'}
+  return `${mAcesso() === 'vend' ? '' : `<div style="padding:4px 14px 0"><button class="voltar" data-acao="ir" data-v="resumo">‹ Início</button>${M.visao === 'vend' ? ' <span class="tag pend">Visão do vendedor (pedidos saem no seu login)</span>' : ''}</div>`}
     <nav class="abas">${abas.map(([k, t]) => `<button class="${M.aba === k ? 'at' : ''}" data-acao="mAba" data-v="${k}">${t}</button>`).join('')}</nav>
     ${M.msg ? `<div class="aviso ${M.msg.t}" data-acao="mFecharMsg">${esc(M.msg.m)} <small>✕</small></div>` : ''}
     ${mCorpo()}
-    ${mVend() ? '<section style="padding-top:0"><button class="btn" data-acao="sair">Sair</button></section>' : ''}
+    ${mAcesso() === 'vend' ? '<section style="padding-top:0"><button class="btn" data-acao="sair">Sair</button></section>' : ''}
     ${M.modal ? M.modal() : ''}`;
 }
 function mCorpo() {
@@ -223,7 +236,9 @@ document.addEventListener('click', async e => {
     case 'mRecusar': { const mot = prompt('Motivo da recusa (o vendedor vai ver):'); if (mot === null) return;
       return mEnviar({ acao: 'm_pedido_recusar', id: v, motivo: mot }, 'Pedido recusado.'); }
     case 'mRecebi': return mEnviar({ acao: 'm_pedido_entregue', id: v }, 'Retirada confirmada.');
-    case 'mAbrir': await mIniciar(); S.tela = 'merch'; scrollTo(0, 0); render(); return mAtualizar(!!M.bd);
+    case 'mAbrir': { await mIniciar(); const vis = v === 'vend' && mGestao() ? 'vend' : '';
+      if (vis !== M.visao) { M.visao = vis; M.bd = vis ? null : (await DB.get('m_bd')) || null; M.marca = null; M.busca = ''; M.msg = null; }
+      M.aba = mVend() ? 'catalogo' : 'estoque'; S.tela = 'merch'; scrollTo(0, 0); render(); return mAtualizar(!!M.bd); }
     default: return;
   }
   render();

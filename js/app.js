@@ -152,14 +152,15 @@ function tResumo() {
       return `<button class="card rota-card" data-acao="escolherRota" data-v="${k}"><span class="ic">${ROTAS[k].icone}</span><b>${esc(ROTAS[k].nome)}</b>
         <span class="big">${n}${m ? `<small>/${m}</small>` : ''}</span><small>${m ? (n >= m ? '✔ meta batida' : 'faltam ' + (m - n)) : 'visita(s) no mês'} · ${esc(ROTAS[k].desc)}</small></button>`; }).join('')}</div>
     <p class="dica">Toque numa rota para escolher o PDV e iniciar a visita.</p>
-    ${mAcesso() === 'prom' ? (() => { const n = mPendentes(); return `<button class="card rota-card" data-acao="mAbrir"><span class="ic">📦</span><b>Merchandising</b>
-      <span class="big" style="color:${n ? 'var(--vm)' : 'var(--v)'}">${n || '✓'}</span><small>${n ? n + ' pedido(s) de vendedor para separar' : 'Estoque de materiais e pedidos dos vendedores'}</small></button>`; })() : ''}
-    <h3>Minhas visitas do mês (${vs.length})</h3>
-    <ul class="lista">${vs.slice(0, 60).map(v => `<li><div style="flex:1"><b>${esc(v.cod)} – ${esc(v.fantasia || (S.porCod[v.cod] || {}).fantasia || '')}</b>
-      <small>${esc(v.data)} · ${esc((ROTAS[v.rota] || {}).curto || v.rota)}</small></div>
-      ${v.pendente ? `<span class="tag pend">${v.erroEnvio ? '⚠ ' + esc(v.erroEnvio) : 'pendente'}</span>` : v.pdf && /^https/.test(v.pdf) ? `<a class="tag ok" href="${esc(v.pdf)}" target="_blank">PDF</a>` : '<span class="tag ok">enviada</span>'}</li>`).join('') || '<li><small>Nenhuma visita ainda.</small></li>'}</ul>
+    ${mCardsInicio()}
     <div class="lin" style="margin-top:12px"><button class="btn" data-acao="sync">⟳ Sincronizar</button><button class="btn" data-acao="sair">Sair</button></div>
     <p class="dica">Base atualizada em ${esc(S.pacote.atualizado || '–')}.</p></section>`;
+}
+// Visitas do mês da pessoa (com o link do PDF), mostradas dentro de cada rota
+function listaVisitas(vs) {
+  return `<ul class="lista">${vs.slice(0, 60).map(v => `<li><div style="flex:1"><b>${esc(v.cod)} – ${esc(v.fantasia || (S.porCod[v.cod] || {}).fantasia || '')}</b>
+      <small>${esc(v.data)} · ${esc((ROTAS[v.rota] || {}).curto || v.rota)}</small></div>
+      ${v.pendente ? `<span class="tag pend">${v.erroEnvio ? '⚠ ' + esc(v.erroEnvio) : 'pendente'}</span>` : v.pdf && /^https/.test(v.pdf) ? `<a class="tag ok" href="${esc(v.pdf)}" target="_blank">PDF</a>` : '<span class="tag ok">enviada</span>'}</li>`).join('') || '<li><small>Nenhuma visita ainda.</small></li>'}</ul>`;
 }
 function tLista() {
   const f = S.filtros, base = clientesDaRota(S.rota), bv = base.filter(c => !f.vend || c.vend === f.vend), bd = bv.filter(c => !f.dia || c.dia === f.dia);
@@ -168,6 +169,8 @@ function tLista() {
   const dias = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].filter(d => bv.some(c => c.dia === d)).concat(uniq(bv.map(c => c.dia)).filter(d => !/^(Segunda|Terça|Quarta|Quinta|Sexta|Sábado)$/.test(d)));
   return `<section><button class="voltar" data-acao="ir" data-v="resumo">‹ Resumo</button>
     <h2>${rt.icone} ${esc(rt.nome)}</h2>
+    ${(() => { const vr = minhasVisitas().filter(v => v.rota === S.rota); const pend = vr.filter(v => v.pendente).length;
+      return `<details class="card minhas" ${S.verVisitas ? 'open' : ''} data-det="verVisitas"><summary><b>Minhas visitas do mês nesta rota (${vr.length})</b>${pend ? ` <span class="tag pend">${pend} pendente(s)</span>` : ''}</summary>${listaVisitas(vr)}</details>`; })()}
     ${S.rota === 'PROMOTOR' && base.some(c => c.fixos.length) ? `<div class="filtros"><label>📌 Clientes fixos<select data-filtro="fixo"><option value="">Todos os PDVs</option>
       <option value="todos" ${f.fixo === 'todos' ? 'selected' : ''}>Só os fixos (todos os dias)</option>${DIAS_SEMANA.filter(d => base.some(c => c.fixos.includes(d))).map(d => `<option value="${d}" ${f.fixo === d ? 'selected' : ''}>Fixos de ${d}</option>`).join('')}</select></label></div>` : ''}
     <div class="filtros">${sel('vend', 'Vendedor', uniq(base.map(c => c.vend)))}${sel('dia', 'Rota (dia)', dias)}${sel('cidade', 'Cidade', uniq(bd.map(c => c.cidade)))}</div>
@@ -466,6 +469,7 @@ document.addEventListener('click', async e => {
   }
   render();
 });
+document.addEventListener('toggle', e => { const d = e.target.dataset; if (d && d.det) S[d.det] = e.target.open; }, true);
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.dataset.filtro === 'busca') { S.filtros.busca = t.value; S._focoBusca = true; clearTimeout(S._tb); S._tb = setTimeout(render, 250); return; }

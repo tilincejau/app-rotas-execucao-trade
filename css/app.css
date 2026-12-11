@@ -183,3 +183,10 @@ img.ref{width:100%;border-radius:10px;border:1px solid var(--bd);margin-bottom:6
 .mchip.on{background:var(--v);border-color:var(--v);color:#fff}
 .msecao{display:flex;align-items:center;gap:8px;margin:16px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--ouro);color:var(--v);font-size:1rem}
 .msecao small{background:var(--cz);color:var(--sub);border-radius:999px;padding:1px 8px;font-size:.75rem}
+/* merchandising na tela inicial */
+.merch-tit{margin:18px 0 6px;color:var(--v)}
+.merch-card{background:linear-gradient(135deg,#fffaf0 0%,#fff 60%);border:1.5px solid var(--ouro)}
+.ic-merch{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,#e3a72f 0%,#d1452b 100%);box-shadow:0 3px 8px #d1452b55}
+.pill-merch{display:inline-block;min-width:34px;padding:2px 10px;border-radius:999px;background:var(--vm);color:#fff;font-size:1.1rem;text-align:center;animation:pulsar 1.6s infinite}
+@keyframes pulsar{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+details.minhas{padding:10px 12px;margin:6px 0 10px}details.minhas summary{cursor:pointer;color:var(--v)}details.minhas .lista{margin-top:8px}

@@ -23,7 +23,8 @@ function mCardsInicio() {
     <span class="big" style="color:var(--vm)">${extra || ''}</span><small>${sub}</small></button>`;
   return `<h3 class="merch-tit">Merchandising</h3><div class="cards-rota">
     ${card('prom', '📣', 'Estoque e pedidos', n ? n + ' pedido(s) de vendedor para separar' : 'Materiais por marca e pedidos dos vendedores', n || '')}
-    ${mGestao() ? card('vend', '🛍️', 'Visão do vendedor', 'Catálogo, carrinho e pedidos como o vendedor vê') : ''}</div>`;
+    ${mGestao() ? `<button class="card rota-card" data-acao="eHub"><span class="ic">📸</span><b>Execução de Merchandising</b><span class="big"></span><small>Ser e parecer presente: pedidos (visão do vendedor) e execução com fotos</small></button>`
+      : `<button class="card rota-card" data-acao="eAbrir"><span class="ic">📸</span><b>Execução de Merchandising</b><span class="big"></span><small>Ser e parecer presente: material aplicado com foto antes e depois</small></button>`}</div>`;
 }
 const mPendentes = () => M.bd ? (M.bd.pedidos || []).filter(p => p.status === (mVend() ? 'PRONTO' : 'PENDENTE')).length : 0;
 
@@ -65,8 +66,9 @@ function mAvisar(antes, depois) {
 }
 // Re-render sem perder a rolagem nem atrapalhar quem está digitando num formulário aberto
 function mRender() {
-  if (S.tela !== 'merch' && S.tela !== 'resumo') return;
+  if (!/^(merch|resumo|hub|exec)$/.test(S.tela)) return;
   const a = document.activeElement; if (M.modal && a && a.form && /^(mNovo|mMov)$/.test(a.form.id)) return;
+  if (a && a.dataset && a.dataset.ek !== undefined && a.tagName !== 'SELECT') return;   // digitando na execução
   const y = scrollY; render(); scrollTo(0, y);
 }
 function mToast(t, m, ms = 3500) {
@@ -97,16 +99,18 @@ async function mProcessar() {
       if (!r.ok) {
         mToast('erro', `Não foi salvo (${it._ok}): ${r.erro}`, 0);
         if (it.acao === 'm_novo_material') M.novo = it._form || null;   // o cadastro volta preenchido para tentar de novo
+        if (it.acao === 'm_exec_salvar' && typeof eFalhou === 'function') eFalhou(it, r.erro);
       }
     }
   } finally {
     M.processando = false;
-    if (mudou && !M.fila.length) await mAtualizar(true);
+    if (mudou && !M.fila.length) { await mAtualizar(true); if (typeof eAtualizar === 'function' && E._ini) eAtualizar(true); }
     mRender();
   }
 }
 /** Aplica uma alteração da fila nos dados da tela (o mesmo que o servidor vai fazer). */
 function mApl(bd, it) {
+  if (it.acao === 'm_exec_salvar') { if (typeof eApl === 'function') eApl(it); return; }   // execução (arquivo execucao.js)
   if (!bd) return;
   const mat = id => (bd.materiais || []).find(m => String(m.id) === String(id)), ped = id => (bd.pedidos || []).find(p => String(p.id) === String(id));
   const aj = (m, dEst, dRes) => { if (!m) return; m.estoque += dEst; m.reservado = Math.max(0, (m.reservado || 0) + dRes); m.disponivel = Math.max(0, m.estoque - m.reservado); };
@@ -127,7 +131,7 @@ function mApl(bd, it) {
       if (!bd.secoes.includes(it.secao)) bd.secoes.push(it.secao); } break;
   }
 }
-async function mLimpar() { M.fila = []; await DB.del('m_fila'); await DB.del('m_bd_vend'); M.bd = null; M.carrinho = {}; M.aba = ''; M.marca = null; M.msg = null; M.modal = null; await DB.del('m_bd'); await DB.del('m_carrinho'); }
+async function mLimpar() { if (typeof E !== 'undefined') Object.assign(E, { dados: null, form: null, hashes: [], hashAte: 0, _ini: false, aba: 'pdvs' }); M.fila = []; await DB.del('m_fila'); await DB.del('m_bd_vend'); M.bd = null; M.carrinho = {}; M.aba = ''; M.marca = null; M.msg = null; M.modal = null; await DB.del('m_bd'); await DB.del('m_carrinho'); }
 
 /* ---------------------------- telas ---------------------------- */
 function tMerch() {
@@ -135,12 +139,11 @@ function tMerch() {
   const nCar = Object.values(M.carrinho).reduce((s, q) => s + q, 0);
   const abas = mVend() ? [['catalogo', '🛍️ Catálogo'], ['carrinho', `🛒 Carrinho${nCar ? ` (${nCar})` : ''}`], ['pedidos', `📦 Meus pedidos${prontos ? ` <b class="badge">${prontos}</b>` : ''}`]]
     : [['estoque', '📦 Estoque'], ['pedidos', `📝 Pedidos${pend ? ` <b class="badge">${pend}</b>` : ''}`]];
-  return `${mAcesso() === 'vend' ? '' : `<div style="padding:4px 14px 0"><button class="voltar" data-acao="ir" data-v="resumo">‹ Início</button>${M.visao === 'vend' ? ' <span class="tag pend">Visão do vendedor (pedidos saem no seu login)</span>' : ''}</div>`}
+  return `<div style="padding:4px 14px 0">${mVend() ? '<button class="voltar" data-acao="ir" data-v="hub">‹ Execução de Merchandising</button>' : '<button class="voltar" data-acao="ir" data-v="resumo">‹ Início</button>'}${M.visao === 'vend' ? ' <span class="tag pend">Visão do vendedor (pedidos saem no seu login)</span>' : ''}</div>
     <nav class="abas">${abas.map(([k, t]) => `<button class="${M.aba === k ? 'at' : ''}" data-acao="mAba" data-v="${k}">${t}</button>`).join('')}</nav>
     ${M.fila.length ? `<div class="mfila ${M.semRede ? 'off' : ''}">${M.semRede ? `📴 Sem conexão: ${M.fila.length} alteração(ões) guardada(s) no aparelho, envio automático quando voltar.` : `⟳ Salvando ${M.fila.length} alteração(ões) em segundo plano…`}</div>` : ''}
     ${M.msg ? `<div class="aviso ${M.msg.t}" data-acao="mFecharMsg">${esc(M.msg.m)} <small>✕</small></div>` : ''}
     ${mCorpo()}
-    ${mAcesso() === 'vend' ? '<section style="padding-top:0"><button class="btn" data-acao="sair">Sair</button></section>' : ''}
     ${M.modal ? M.modal().replace('<div class="caixa">', `<div class="caixa">${M.msg && M.msg.t !== 'ok' ? `<div class="aviso ${M.msg.t}">${esc(M.msg.m)}</div>` : ''}`) : ''}`;
 }
 function mCorpo() {

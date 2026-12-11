@@ -25,11 +25,11 @@ async function iniciar() {
   const pac = await DB.get('pacote'); if (pac) carregarPacote(pac);
   S.draft = (await DB.get('rascunho')) || null;
   const vend = S.usuario && S.usuario.perfil === 'VENDEDOR';
-  S.tela = !S.token ? 'login' : vend ? 'merch' : S.pacote ? 'resumo' : 'login';
-  if (S.token && mAcesso()) await mIniciar();
+  S.tela = !S.token ? 'login' : vend ? 'hub' : S.pacote ? 'resumo' : 'login';
+  if (S.token && mAcesso()) { await mIniciar(); await eIniciar(); }
   render();
   if (S.tela === 'resumo') sincronizar();
-  if (S.tela === 'merch') mAtualizar(!!M.bd);
+  if (S.tela === 'hub') { mAtualizar(true); eAtualizar(true); }
   window.addEventListener('online', () => { render(); sincronizar(); });
   window.addEventListener('offline', render);
 }
@@ -108,7 +108,7 @@ function choppDoPdv(cod) {
 
 /* ------------------------------ TELAS ------------------------------ */
 function render() {
-  const telas = { login: tLogin, resumo: tResumo, lista: tLista, visita: tVisita, merch: tMerch };
+  const telas = { login: tLogin, resumo: tResumo, lista: tLista, visita: tVisita, merch: tMerch, hub: tHub, exec: tExec };
   $app.innerHTML = (S.tela !== 'login' ? cabecalho() : '') + (telas[S.tela] || tLogin)() + (S.modal || '');
   if (S.tela === 'lista' && S._focoBusca) { const b = document.getElementById('busca'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
 }
@@ -132,8 +132,8 @@ async function fazerLogin(form) {
     if (!r.ok) { S.msg = r.erro; return render(); }
     if (S.usuario && S.usuario.login !== r.usuario.login) { await DB.clear(); S.outbox = []; S.visitasServ = []; S.enviados = []; S.draft = null; S.pacote = null; await mLimpar(); }
     S.token = r.token; S.usuario = r.usuario; await DB.set('token', r.token); await DB.set('usuario', r.usuario);
-    if (mAcesso()) await mIniciar();
-    if (r.usuario.perfil === 'VENDEDOR') { S.msg = null; S.tela = 'merch'; render(); return mAtualizar(); }   // vendedor: só merchandising
+    if (mAcesso()) { await mIniciar(); await eIniciar(); }
+    if (r.usuario.perfil === 'VENDEDOR') { S.msg = null; S.tela = 'hub'; render(); mAtualizar(true); return eAtualizar(true); }   // vendedor: execução de merchandising (pedidos + execução)
     S.msg = 'Baixando a base...'; render();
     const d = await API.chamar({ acao: 'dados', token: S.token }, 180000);
     if (!d.ok) { S.msg = d.erro; return render(); }

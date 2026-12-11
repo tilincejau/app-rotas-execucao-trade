@@ -193,3 +193,13 @@ details.minhas{padding:10px 12px;margin:6px 0 10px}details.minhas summary{cursor
 /* fila de envio em segundo plano (não bloqueia) */
 .mfila{margin:8px 14px 0;padding:6px 10px;border-radius:8px;background:var(--v2);color:var(--v);font-size:.78rem}
 .mfila.off{background:var(--am2);color:var(--am)}
+/* ---- Execução de merchandising ---- */
+.hub-tit{text-align:center;margin:6px 0 14px}.hub-tit h2{margin:0;color:var(--v);text-transform:uppercase;letter-spacing:.04em}.hub-tit p{margin:2px 0 0;color:var(--ouro);font-weight:700;font-style:italic}
+.eitem{display:flex;flex-direction:column;gap:6px}.eitem label{margin:0}
+.efoto{display:flex;flex-direction:column;gap:8px}.efoto img{width:100%;border-radius:10px;background:var(--cz)}
+.ecam{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column}
+.ecam video{flex:1;width:100%;object-fit:cover;min-height:0}
+.ecam-top{position:absolute;top:0;left:0;right:0;padding:12px 14px;background:linear-gradient(#000c,#0000);color:#fff;font-size:.9rem}
+.ecam-bar{display:flex;align-items:center;justify-content:space-around;padding:16px 10px calc(16px + env(safe-area-inset-bottom));background:#000}
+.ecam-bar button{background:none;border:1px solid #fff6;color:#fff;border-radius:10px;padding:10px 14px;font:600 .95rem system-ui;cursor:pointer}
+.ecam-bar .ecam-shot{width:72px;height:72px;border-radius:50%;border:5px solid #fff;background:var(--ouro);padding:0}

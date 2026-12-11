@@ -175,3 +175,11 @@ img.ref{width:100%;border-radius:10px;border:1px solid var(--bd);margin-bottom:6
 .marca-card{align-items:center;justify-content:center;text-align:center;padding:10px 6px;gap:6px;border-left:0;border-top:3px solid var(--ouro);min-height:96px}
 .marca-card .mlogo{height:44px;max-width:90%;align-self:center;margin:0}
 .marca-card b{font-size:.78rem;line-height:1.15;word-break:break-word}
+/* filtros e grupos por seção dentro da marca */
+.mchips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;margin:0 -2px}
+.mchip{flex:none;border:1px solid var(--bd);background:#fff;border-radius:999px;padding:7px 12px;font:600 .82rem system-ui;color:var(--sub);cursor:pointer;white-space:nowrap}
+.mchip small{display:inline!important;opacity:.75;font-weight:700;margin-left:4px;font-size:.75rem}
+.mchip.on small{color:#fff}
+.mchip.on{background:var(--v);border-color:var(--v);color:#fff}
+.msecao{display:flex;align-items:center;gap:8px;margin:16px 0 8px;padding-bottom:4px;border-bottom:2px solid var(--ouro);color:var(--v);font-size:1rem}
+.msecao small{background:var(--cz);color:var(--sub);border-radius:999px;padding:1px 8px;font-size:.75rem}

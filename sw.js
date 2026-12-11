@@ -1,5 +1,5 @@
 // Guarda o app no aparelho para abrir sem internet (rede primeiro, cópia local se estiver offline).
-const VERSAO = 'campo-v16';
+const VERSAO = 'campo-v17';
 const ARQUIVOS = ['./', 'index.html', 'css/app.css', 'js/config.js', 'js/regras.js', 'js/db.js', 'js/promotor.js', 'js/merchan.js', 'js/app.js', 'manifest.webmanifest',
   'img/icone-192.png', 'img/icone-512.png', 'img/apple-touch-icon.png', 'img/icon.svg', 'img/logo.png',
   'img/fluxos/craft.jpg', 'img/fluxos/premium.jpg', 'img/fluxos/lono.jpg', 'img/fluxos/mainstream.jpg', 'img/fluxos/mamba.jpg', 'img/fluxos/geladeira.jpg'];

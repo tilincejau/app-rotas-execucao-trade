@@ -11,6 +11,8 @@ const mMat = id => ((M.bd && M.bd.materiais) || []).find(m => String(m.id) === S
 const mMarcaNome = m => String(m || '').replace(/^\s*\d+\s*-\s*/, '').trim().toUpperCase();
 // Logo da marca: coluna Logo da aba Marcas (ex.: logo_amstel.png) -> img/logos/logo_amstel.png deste site
 const mLogo = l => /^https?:/.test(l) ? l : 'img/logos/' + String(l).trim().replace(/^.*[\\/]/, '');
+const mSemAc = t => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+const mTitulo = t => { t = String(t || '').trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };   // CARTAZ DE ILHA -> Cartaz de ilha
 const mPendentes = () => M.bd ? (M.bd.pedidos || []).filter(p => p.status === (mVend() ? 'PRONTO' : 'PENDENTE')).length : 0;
 
 /* ---------------------------- dados ---------------------------- */
@@ -85,12 +87,21 @@ function mTMarcas() {
 }
 function mTProdutos() {
   const b = M.busca.trim().toLowerCase(), mk = M.bd.marcas.find(x => x.marca === M.marca) || { nome: mMarcaNome(M.marca) };
-  const mats = M.bd.materiais.filter(m => m.marca === M.marca && (mVend() ? m.ativo && m.disponivel > 0 : true) && (!b || (m.descricao + ' ' + m.secao).toLowerCase().includes(b)))
-    .sort((a, c) => (c.ativo - a.ativo) || a.secao.localeCompare(c.secao) || a.descricao.localeCompare(c.descricao));
+  const daMarca = M.bd.materiais.filter(m => m.marca === M.marca && (mVend() ? m.ativo && m.disponivel > 0 : true));
+  const secoes = [...new Set(daMarca.map(m => m.secao || 'SEM SEÇÃO'))].sort(), tipos = M.bd.tipos.filter(t => daMarca.some(m => mSemAc(m.tipo) === mSemAc(t)));
+  if (M.fSecao && !secoes.includes(M.fSecao)) M.fSecao = ''; if (M.fTipo && !tipos.includes(M.fTipo)) M.fTipo = '';
+  const mats = daMarca.filter(m => (!M.fSecao || (m.secao || 'SEM SEÇÃO') === M.fSecao) && (!M.fTipo || mSemAc(m.tipo) === mSemAc(M.fTipo)) && (!b || (m.descricao + ' ' + m.secao).toLowerCase().includes(b)))
+    .sort((a, c) => a.secao.localeCompare(c.secao) || (c.ativo - a.ativo) || a.descricao.localeCompare(c.descricao));
+  const grupos = [...new Set(mats.map(m => m.secao || 'SEM SEÇÃO'))];
+  const chip = (k, val, txt, n) => `<button class="mchip ${M[k] === val ? 'on' : ''}" data-acao="mFiltro" data-k="${k}" data-v="${esc(val)}">${esc(txt)}${n != null ? ` <small>${n}</small>` : ''}</button>`;
+  const nomeTipo = t => t === 'SEMI-DURÁVEL' ? 'Semi-durável' : t.charAt(0) + t.slice(1).toLowerCase();
   return `<section><button class="voltar" data-acao="mVoltarMarcas">‹ Marcas</button><h2 class="mtitulo">${mk.logo ? `<img class="mlogo" src="${esc(mLogo(mk.logo))}" alt="" onerror="this.remove()">` : ''}${esc(mk.nome)}</h2>
     ${mVend() ? '' : '<button class="btn pri grande" data-acao="mNovoMat">+ Novo material desta marca</button>'}
     <input id="mbusca" class="busca" type="search" placeholder="Buscar material" value="${esc(M.busca)}" data-mbusca>
-    <div class="grade-prod">${mats.map(mCartao).join('') || '<p class="dica">Nenhum material.</p>'}</div></section>`;
+    ${secoes.length > 1 ? `<div class="mchips">${chip('fSecao', '', 'Todos', daMarca.length)}${secoes.map(x => chip('fSecao', x, mTitulo(x), daMarca.filter(m => (m.secao || 'SEM SEÇÃO') === x).length)).join('')}</div>` : ''}
+    ${tipos.length > 1 ? `<div class="mchips">${chip('fTipo', '', 'Todos os tipos')}${tipos.map(t => chip('fTipo', t, nomeTipo(t))).join('')}</div>` : ''}
+    ${grupos.map(g => { const l = mats.filter(m => (m.secao || 'SEM SEÇÃO') === g);
+      return `<h3 class="msecao">${esc(mTitulo(g))} <small>${l.length}</small></h3><div class="grade-prod">${l.map(mCartao).join('')}</div>`; }).join('') || '<p class="dica">Nenhum material.</p>'}</section>`;
 }
 function mCartao(m) {
   const noCar = M.carrinho[m.id] || 0;
@@ -190,7 +201,8 @@ document.addEventListener('click', async e => {
   switch (a) {
     case 'mFecharMsg': M.msg = null; break;
     case 'mAba': M.aba = v; M.marca = null; M.busca = ''; scrollTo(0, 0); if (v === 'pedidos') mAtualizar(true); break;
-    case 'mMarca': M.marca = v; M.busca = ''; scrollTo(0, 0); break;
+    case 'mMarca': M.marca = v; M.busca = ''; M.fSecao = ''; M.fTipo = ''; scrollTo(0, 0); break;
+    case 'mFiltro': M[el.dataset.k] = v; break;
     case 'mVoltarMarcas': M.marca = null; M.busca = ''; break;
     case 'mSync': return mAtualizar();
     case 'mAbrirMat': if (!v) return; return mModalMaterial(v, '');

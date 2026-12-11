@@ -24,9 +24,12 @@ async function iniciar() {
   S.outbox = (await DB.get('outbox')) || []; S.visitasServ = (await DB.get('visitas')) || []; S.enviados = (await DB.get('enviados')) || [];
   const pac = await DB.get('pacote'); if (pac) carregarPacote(pac);
   S.draft = (await DB.get('rascunho')) || null;
-  S.tela = S.token && S.pacote ? 'resumo' : 'login';
+  const vend = S.usuario && S.usuario.perfil === 'VENDEDOR';
+  S.tela = !S.token ? 'login' : vend ? 'merch' : S.pacote ? 'resumo' : 'login';
+  if (S.token && mAcesso()) await mIniciar();
   render();
   if (S.tela === 'resumo') sincronizar();
+  if (S.tela === 'merch') mAtualizar(!!M.bd);
   window.addEventListener('online', () => { render(); sincronizar(); });
   window.addEventListener('offline', render);
 }
@@ -37,6 +40,7 @@ function carregarPacote(p) {
 }
 async function sincronizar(forcar) {
   if (S.sincronizando || !S.token || !navigator.onLine) return;
+  if (S.usuario && S.usuario.perfil === 'VENDEDOR') return mAtualizar(true);   // vendedor: só merchandising
   S.sincronizando = true; render();
   try {
     for (const v of [...S.outbox]) {
@@ -63,7 +67,7 @@ async function sincronizar(forcar) {
       S.enviados = S.enviados.filter(x => !ids.has(x.id) && Date.now() - x.enviadoEm < 10 * 60 * 1000); await DB.set('enviados', S.enviados);
     }
   } catch (e) { console.warn('sync', e); }
-  finally { S.sincronizando = false; render(); }
+  finally { S.sincronizando = false; render(); if (mAcesso()) mAtualizar(true); }
 }
 async function sair(msg) {
   if (S.outbox.length && !confirm('Há ' + S.outbox.length + ' visita(s) não enviada(s). Sair mesmo assim? (elas ficam salvas no aparelho)')) return;
@@ -104,7 +108,7 @@ function choppDoPdv(cod) {
 
 /* ------------------------------ TELAS ------------------------------ */
 function render() {
-  const telas = { login: tLogin, resumo: tResumo, lista: tLista, visita: tVisita };
+  const telas = { login: tLogin, resumo: tResumo, lista: tLista, visita: tVisita, merch: tMerch };
   $app.innerHTML = (S.tela !== 'login' ? cabecalho() : '') + (telas[S.tela] || tLogin)() + (S.modal || '');
   if (S.tela === 'lista' && S._focoBusca) { const b = document.getElementById('busca'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
 }
@@ -119,7 +123,7 @@ function tLogin() {
     ${S.msg ? `<div class="aviso erro">${esc(S.msg)}</div>` : ''}
     <form id="fLogin"><label>Login<input name="login" autocomplete="username" autocapitalize="none" required value="${esc(S._login || S.usuario?.login || '')}"></label>
       <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><button class="btn pri" type="submit">Entrar</button></form>
-    <p class="dica">Executivo de Chopp e Promotor. No primeiro acesso é preciso internet para baixar a base.</p>
+    <p class="dica">Executivo de Chopp, Promotor e Vendedor (merchandising: código do vendedor). No primeiro acesso é preciso internet para baixar a base.</p>
     <p class="dica" style="text-align:center">versão ${VERSAO_APP}</p></section>`;
 }
 async function fazerLogin(form) {
@@ -127,8 +131,10 @@ async function fazerLogin(form) {
   try {
     const r = await API.chamar({ acao: 'login', login, senha });
     if (!r.ok) { S.msg = r.erro; return render(); }
-    if (S.usuario && S.usuario.login !== r.usuario.login) { await DB.clear(); S.outbox = []; S.visitasServ = []; S.enviados = []; S.draft = null; S.pacote = null; }
+    if (S.usuario && S.usuario.login !== r.usuario.login) { await DB.clear(); S.outbox = []; S.visitasServ = []; S.enviados = []; S.draft = null; S.pacote = null; await mLimpar(); }
     S.token = r.token; S.usuario = r.usuario; await DB.set('token', r.token); await DB.set('usuario', r.usuario);
+    if (mAcesso()) await mIniciar();
+    if (r.usuario.perfil === 'VENDEDOR') { S.msg = null; S.tela = 'merch'; render(); return mAtualizar(); }   // vendedor: só merchandising
     S.msg = 'Baixando a base...'; render();
     const d = await API.chamar({ acao: 'dados', token: S.token }, 180000);
     if (!d.ok) { S.msg = d.erro; return render(); }
@@ -146,6 +152,8 @@ function tResumo() {
       return `<button class="card rota-card" data-acao="escolherRota" data-v="${k}"><span class="ic">${ROTAS[k].icone}</span><b>${esc(ROTAS[k].nome)}</b>
         <span class="big">${n}${m ? `<small>/${m}</small>` : ''}</span><small>${m ? (n >= m ? '✔ meta batida' : 'faltam ' + (m - n)) : 'visita(s) no mês'} · ${esc(ROTAS[k].desc)}</small></button>`; }).join('')}</div>
     <p class="dica">Toque numa rota para escolher o PDV e iniciar a visita.</p>
+    ${mAcesso() === 'prom' ? (() => { const n = mPendentes(); return `<button class="card rota-card" data-acao="mAbrir"><span class="ic">📦</span><b>Merchandising</b>
+      <span class="big" style="color:${n ? 'var(--vm)' : 'var(--v)'}">${n || '✓'}</span><small>${n ? n + ' pedido(s) de vendedor para separar' : 'Estoque de materiais e pedidos dos vendedores'}</small></button>`; })() : ''}
     <h3>Minhas visitas do mês (${vs.length})</h3>
     <ul class="lista">${vs.slice(0, 60).map(v => `<li><div style="flex:1"><b>${esc(v.cod)} – ${esc(v.fantasia || (S.porCod[v.cod] || {}).fantasia || '')}</b>
       <small>${esc(v.data)} · ${esc((ROTAS[v.rota] || {}).curto || v.rota)}</small></div>

@@ -4,6 +4,7 @@
 const PERFIS = {
   EXECUTIVO: { nome: 'Executivo de Chopp', rotas: ['CHOPP', 'CONQUISTA'] },
   PROMOTOR: { nome: 'Promotor', rotas: ['PROMOTOR'] },
+  VENDEDOR: { nome: 'Vendedor', rotas: [] },   // só o merchandising (catálogo, carrinho e pedidos)
   _OUTROS: { nome: 'Gestão', rotas: ['CHOPP', 'CONQUISTA', 'PROMOTOR'] }
 };
 

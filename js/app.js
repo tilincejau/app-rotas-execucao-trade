@@ -123,7 +123,6 @@ function tLogin() {
     ${S.msg ? `<div class="aviso erro">${esc(S.msg)}</div>` : ''}
     <form id="fLogin"><label>Login<input name="login" autocomplete="username" autocapitalize="none" required value="${esc(S._login || S.usuario?.login || '')}"></label>
       <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><button class="btn pri" type="submit">Entrar</button></form>
-    <p class="dica">Executivo de Chopp, Promotor e Vendedor (merchandising: código do vendedor). No primeiro acesso é preciso internet para baixar a base.</p>
     <p class="dica" style="text-align:center">versão ${VERSAO_APP}</p></section>`;
 }
 async function fazerLogin(form) {

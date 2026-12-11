@@ -9,6 +9,8 @@ const mAgora = () => new Date().toLocaleString('pt-BR', { day: '2-digit', month:
 const mFoto = (id, w = 400) => id ? `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w}` : '';
 const mMat = id => ((M.bd && M.bd.materiais) || []).find(m => String(m.id) === String(id));
 const mMarcaNome = m => String(m || '').replace(/^\s*\d+\s*-\s*/, '').trim().toUpperCase();
+// Logo da marca: coluna Logo da aba Marcas (ex.: logo_amstel.png) -> img/logos/logo_amstel.png deste site
+const mLogo = l => /^https?:/.test(l) ? l : 'img/logos/' + String(l).trim().replace(/^.*[\\/]/, '');
 const mPendentes = () => M.bd ? (M.bd.pedidos || []).filter(p => p.status === (mVend() ? 'PRONTO' : 'PENDENTE')).length : 0;
 
 /* ---------------------------- dados ---------------------------- */
@@ -77,7 +79,7 @@ function mTMarcas() {
   return `<section><h2>${mVend() ? 'Merchandising – escolha a marca' : 'Estoque de merchandising'}</h2>
     <input id="mbusca" class="busca" type="search" placeholder="Buscar marca ou material" value="${esc(M.busca)}" data-mbusca>
     <div class="grade-marcas">${marcas.map(x => { const q = x.mats.reduce((s, m) => s + (mVend() ? m.disponivel : m.estoque), 0);
-      return `<button class="card marca-card" data-acao="mMarca" data-v="${esc(x.marca)}"><b>${esc(x.nome)}</b><small>${x.mats.length} material(is)</small><span class="qtd">${mN0(q)}</span></button>`; }).join('')
+      return `<button class="card marca-card" data-acao="mMarca" data-v="${esc(x.marca)}">${x.logo ? `<img class="mlogo" src="${esc(mLogo(x.logo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(x.nome)}</b><small>${x.mats.length} material(is)</small><span class="qtd">${mN0(q)}</span></button>`; }).join('')
       || '<p class="dica">Nenhuma marca encontrada.</p>'}</div>
     <button class="btn" data-acao="mSync" style="margin-top:10px">⟳ Atualizar</button></section>`;
 }
@@ -85,7 +87,7 @@ function mTProdutos() {
   const b = M.busca.trim().toLowerCase(), mk = M.bd.marcas.find(x => x.marca === M.marca) || { nome: mMarcaNome(M.marca) };
   const mats = M.bd.materiais.filter(m => m.marca === M.marca && (mVend() ? m.ativo && m.disponivel > 0 : true) && (!b || (m.descricao + ' ' + m.secao).toLowerCase().includes(b)))
     .sort((a, c) => (c.ativo - a.ativo) || a.secao.localeCompare(c.secao) || a.descricao.localeCompare(c.descricao));
-  return `<section><button class="voltar" data-acao="mVoltarMarcas">‹ Marcas</button><h2>${esc(mk.nome)}</h2>
+  return `<section><button class="voltar" data-acao="mVoltarMarcas">‹ Marcas</button><h2 class="mtitulo">${mk.logo ? `<img class="mlogo" src="${esc(mLogo(mk.logo))}" alt="" onerror="this.remove()">` : ''}${esc(mk.nome)}</h2>
     ${mVend() ? '' : '<button class="btn pri grande" data-acao="mNovoMat">+ Novo material desta marca</button>'}
     <input id="mbusca" class="busca" type="search" placeholder="Buscar material" value="${esc(M.busca)}" data-mbusca>
     <div class="grade-prod">${mats.map(mCartao).join('') || '<p class="dica">Nenhum material.</p>'}</div></section>`;

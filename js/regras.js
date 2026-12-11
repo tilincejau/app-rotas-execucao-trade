@@ -84,7 +84,8 @@ const SKUS_LONO = ['903991', '903996', '904895', '904961', '905362', '904931', '
 const POSIC_GELADEIRA = [['gelCia', 'Há cerveja da Cia refrigerada?', 20], ['gelAbast', 'Geladeira está com no mínimo 75% abastecida?', 20], ['gelNaoInvadida', 'Geladeira NÃO está invadida (sem concorrência)?', 60]];
 const REFRIG_SEM_GEL = [['ciaRefrig', 'Há cerveja da Cia refrigerada?', 50], ['obrigRefrig', 'SKUs obrigatórios presentes estão refrigerados?', 50]];
 // Imagens dos produtos: as mesmas da Rota de Execução (img/produtos/<ProdCod>.png|jpg)
-const IMG_PRODUTOS = 'https://tilincejau.github.io/app-rotas-execucao/img/produtos/';
+// Imagens dos produtos: pasta img/produtos deste próprio site (mesmo nome = código do produto). Ficam guardadas para usar sem internet.
+const IMG_PRODUTOS = 'img/produtos/';
 // Passos da visita do promotor
 const PASSOS_PROM = [
   { id: 'fds', nome: 'Presença' }, { id: 'visib', nome: 'Visibilidade' }, { id: 'ativos', nome: 'Ativos' }, { id: 'skus', nome: 'SKUs e preço' },

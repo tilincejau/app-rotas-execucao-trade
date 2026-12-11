@@ -119,7 +119,7 @@ function cabecalho() {
     <div class="st ${on ? 'on' : 'off'}">${S.sincronizando ? '⟳ sincronizando' : on ? '● online' : '● offline'}${S.outbox.length ? ` · ${S.outbox.length} pendente(s)` : ''}</div></header>`;
 }
 function tLogin() {
-  return `<section class="login"><div class="logo"><img src="img/logo.png" alt="Lince Distribuidora"><span>Rotas de campo</span></div>
+  return `<section class="login"><div class="logo"><img src="img/logo.png" alt="Lince Distribuidora"><span>Execução Trade e Marketing</span></div>
     ${S.msg ? `<div class="aviso erro">${esc(S.msg)}</div>` : ''}
     <form id="fLogin"><label>Login<input name="login" autocomplete="username" autocapitalize="none" required value="${esc(S._login || S.usuario?.login || '')}"></label>
       <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label><button class="btn pri" type="submit">Entrar</button></form>

@@ -169,3 +169,9 @@ img.ref{width:100%;border-radius:10px;border:1px solid var(--bd);margin-bottom:6
 .sairbtn{background:none;border:1px solid #ffffff55;color:#fff;border-radius:8px;padding:4px 8px;font-size:.75rem;margin-left:6px;cursor:pointer}
 .marca-card .mlogo{height:46px;max-width:100%;object-fit:contain;align-self:flex-start;margin-bottom:4px}
 .mtitulo{display:flex;align-items:center;gap:10px}.mtitulo .mlogo{height:40px;max-width:120px;object-fit:contain}
+/* marcas: quadrado pequeno, só logo + nome */
+.grade-marcas{grid-template-columns:repeat(3,1fr)!important;gap:8px}
+@media (min-width:560px){.grade-marcas{grid-template-columns:repeat(5,1fr)!important}}
+.marca-card{align-items:center;justify-content:center;text-align:center;padding:10px 6px;gap:6px;border-left:0;border-top:3px solid var(--ouro);min-height:96px}
+.marca-card .mlogo{height:44px;max-width:90%;align-self:center;margin:0}
+.marca-card b{font-size:.78rem;line-height:1.15;word-break:break-word}

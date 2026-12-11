@@ -78,8 +78,8 @@ function mTMarcas() {
     .filter(x => !b || x.nome.toLowerCase().includes(b) || x.mats.some(m => m.descricao.toLowerCase().includes(b)));
   return `<section><h2>${mVend() ? 'Merchandising – escolha a marca' : 'Estoque de merchandising'}</h2>
     <input id="mbusca" class="busca" type="search" placeholder="Buscar marca ou material" value="${esc(M.busca)}" data-mbusca>
-    <div class="grade-marcas">${marcas.map(x => { const q = x.mats.reduce((s, m) => s + (mVend() ? m.disponivel : m.estoque), 0);
-      return `<button class="card marca-card" data-acao="mMarca" data-v="${esc(x.marca)}">${x.logo ? `<img class="mlogo" src="${esc(mLogo(x.logo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(x.nome)}</b><small>${x.mats.length} material(is)</small><span class="qtd">${mN0(q)}</span></button>`; }).join('')
+    <div class="grade-marcas">${marcas.map(x => {
+      return `<button class="card marca-card" data-acao="mMarca" data-v="${esc(x.marca)}">${x.logo ? `<img class="mlogo" src="${esc(mLogo(x.logo))}" alt="" loading="lazy" onerror="this.remove()">` : ''}<b>${esc(x.nome)}</b></button>`; }).join('')
       || '<p class="dica">Nenhuma marca encontrada.</p>'}</div>
     <button class="btn" data-acao="mSync" style="margin-top:10px">⟳ Atualizar</button></section>`;
 }

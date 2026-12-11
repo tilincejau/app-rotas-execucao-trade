@@ -14,16 +14,15 @@ const mMarcaNome = m => String(m || '').replace(/^\s*\d+\s*-\s*/, '').trim().toU
 const mLogo = l => /^https?:/.test(l) ? l : 'img/logos/' + String(l).trim().replace(/^.*[\\/]/, '');
 const mSemAc = t => String(t || '').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
 const mTitulo = t => { t = String(t || '').trim().toLowerCase(); return t.charAt(0).toUpperCase() + t.slice(1); };   // CARTAZ DE ILHA -> Cartaz de ilha
-const ICONE_MERCH = '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11v2a1 1 0 0 0 1 1h2l5 4V6L6 10H4a1 1 0 0 0-1 1z" fill="#fff"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 // Cartões do merchandising na tela inicial (promotor/gestão). Gestão também vê a visão do vendedor.
 function mCardsInicio() {
   if (mAcesso() !== 'prom') return '';
   const n = M.pendProm != null ? M.pendProm : (M.bd && M.visao !== 'vend' ? (M.bd.pedidos || []).filter(p => p.status === 'PENDENTE').length : 0);
-  const card = (v, tit, sub, extra) => `<button class="card rota-card merch-card" data-acao="mAbrir" data-v="${v}"><span class="ic"><span class="ic-merch">${ICONE_MERCH}</span></span><b>${tit}</b>
-    <span class="big">${extra || ''}</span><small>${sub}</small></button>`;
+  const card = (v, ic, tit, sub, extra) => `<button class="card rota-card" data-acao="mAbrir" data-v="${v}"><span class="ic">${ic}</span><b>${tit}</b>
+    <span class="big" style="color:var(--vm)">${extra || ''}</span><small>${sub}</small></button>`;
   return `<h3 class="merch-tit">Merchandising</h3><div class="cards-rota">
-    ${card('prom', 'Estoque e pedidos', n ? `<span class="am" style="font-weight:700">${n} pedido(s) de vendedor para separar</span>` : 'Materiais por marca e pedidos dos vendedores', n ? `<span class="pill-merch">${n}</span>` : '')}
-    ${mGestao() ? card('vend', 'Visão do vendedor', 'Catálogo, carrinho e pedidos como o vendedor vê') : ''}</div>`;
+    ${card('prom', '📣', 'Estoque e pedidos', n ? n + ' pedido(s) de vendedor para separar' : 'Materiais por marca e pedidos dos vendedores', n || '')}
+    ${mGestao() ? card('vend', '🛍️', 'Visão do vendedor', 'Catálogo, carrinho e pedidos como o vendedor vê') : ''}</div>`;
 }
 const mPendentes = () => M.bd ? (M.bd.pedidos || []).filter(p => p.status === (mVend() ? 'PRONTO' : 'PENDENTE')).length : 0;
 
@@ -79,7 +78,7 @@ function tMerch() {
     ${M.msg ? `<div class="aviso ${M.msg.t}" data-acao="mFecharMsg">${esc(M.msg.m)} <small>✕</small></div>` : ''}
     ${mCorpo()}
     ${mAcesso() === 'vend' ? '<section style="padding-top:0"><button class="btn" data-acao="sair">Sair</button></section>' : ''}
-    ${M.modal ? M.modal() : ''}`;
+    ${M.modal ? M.modal().replace('<div class="caixa">', `<div class="caixa">${M.msg && M.msg.t !== 'ok' ? `<div class="aviso ${M.msg.t}">${esc(M.msg.m)}</div>` : ''}`) : ''}`;
 }
 function mCorpo() {
   if (!M.bd) return `<p class="dica" style="text-align:center;padding:2rem">${M.carregando ? 'Carregando o merchandising…' : 'Sem dados. <button class="btn peq" data-acao="mSync">⟳ Carregar</button>'}</p>`;
@@ -145,13 +144,12 @@ function mModalMaterial(id, modo) {
 function mModalNovo() {
   M.modal = () => { const mk = M.bd.marcas.find(x => x.marca === M.marca) || { nome: mMarcaNome(M.marca) }, f = M.novo || {};
     return `<div class="modal" data-acao="mFechar"><div class="caixa"><h3>Novo material – ${esc(mk.nome)}</h3>
-      <form id="mNovo">
-      <label>Seção *<select name="secao" required><option value="">Selecione</option>${M.bd.secoes.map(s => `<option ${f.secao === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-      <label>Descrição do material *<input name="descricao" required value="${esc(f.descricao || '')}" placeholder="Ex.: CARTAZ AMSTEL LATA 350ML"></label>
+      <form id="mNovo" novalidate>
+      <label>Seção *<select name="secao"><option value="">Selecione</option>${M.bd.secoes.map(s => `<option ${f.secao === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
+      <label>Descrição do material *<input name="descricao" value="${esc(f.descricao || '')}" placeholder="Ex.: CARTAZ AMSTEL LATA 350ML"></label>
       <div class="campo"><b>Tipo *</b><div class="seg">${M.bd.tipos.map(t => `<label class="${f.tipo === t ? 'on' : ''}"><input type="radio" name="mtipo" value="${t}" ${f.tipo === t ? 'checked' : ''}>${t === 'SEMI-DURÁVEL' ? 'Semi-durável' : t.charAt(0) + t.slice(1).toLowerCase()}</label>`).join('')}</div></div>
       <div class="campo"><b>Foto *</b>${f.foto ? `<img class="ft-grande" src="${f.foto}" alt="">` : ''}<label class="btn">📷 ${f.foto ? 'Tirar outra foto' : 'Tirar foto'}<input type="file" accept="image/*" capture="environment" data-mfoto hidden></label></div>
-      <label>Quantidade *<input name="qtd" type="text" inputmode="numeric" required value="${esc(f.qtd || '')}" autocomplete="off"></label>
-      <p class="dica">A foto é salva como SEÇÃO_MARCA_MÊS-ANO_Nº (ex.: CARTAZ_${esc(mk.nome)}_${new Date().toLocaleDateString('pt-BR', { month: '2-digit', year: 'numeric' }).replace('/', '-')}_1).</p>
+      <label>Quantidade *<input name="qtd" type="text" inputmode="numeric" value="${esc(f.qtd || '')}" autocomplete="off"></label>
       <div class="lin"><button class="btn" type="button" data-acao="mFechar">Cancelar</button><button class="btn pri" type="submit">Salvar material</button></div></form></div></div>`; };
   render();
 }
@@ -202,7 +200,8 @@ document.addEventListener('submit', async e => {
     return mEnviar({ acao: 'm_saida', id: f.dataset.id, qtd, vendedor: vend }, `Saída de ${qtd} para o vendedor ${vend} registrada.`);
   }
   const n = mLerNovo(f, M.novo || {}); n.descricao = n.descricao.trim(); n.qtd = String(n.qtd).replace(/\D/g, ''); M.novo = n;
-  if (!n.secao || !n.descricao || !n.tipo || !n.foto || n.qtd === '') return alert('Preencha seção, descrição, tipo, foto e quantidade.');
+  const falta = [['seção', n.secao], ['descrição', n.descricao], ['tipo', n.tipo], ['foto', n.foto], ['quantidade', n.qtd]].filter(x => !x[1]).map(x => x[0]);
+  if (falta.length) return alert('Falta preencher: ' + falta.join(', ') + '.');
   const r = await mEnviar({ acao: 'm_novo_material', marca: M.marca, secao: n.secao, descricao: n.descricao, tipo: n.tipo, qtd: Number(n.qtd), foto: n.foto }, 'Material cadastrado.');
   if (r) { M.novo = null; M.msg = { t: 'ok', m: `Material cadastrado (foto ${r.foto}).` }; render(); }
 });
@@ -243,6 +242,9 @@ document.addEventListener('click', async e => {
   }
   render();
 });
+function mGuardarForm(e) { const f = e.target.form; if (f && f.id === 'mNovo' && e.target.type !== 'file') M.novo = mLerNovo(f, M.novo || {}); }
+document.addEventListener('input', mGuardarForm, true);
+document.addEventListener('change', mGuardarForm, true);
 document.addEventListener('input', e => {
   if (e.target.dataset.mbusca === undefined) return;
   M.busca = e.target.value; clearTimeout(M._tb);

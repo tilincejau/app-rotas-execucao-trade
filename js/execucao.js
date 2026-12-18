@@ -33,12 +33,14 @@ async function eAtualizar(silencioso) {
 }
 // Execução ainda na fila aparece na hora em "Minhas execuções"
 function eApl(it) {
+  if (it.acao === 'm_exec_validar') { const x = (V.lista || []).find(y => y.id === it.id); if (x) { x.validacao = it.status; x.obsVal = it.obs || ''; x.enviando = true; } return; }
   if (it.acao !== 'm_exec_salvar' || !E.dados) return;
   const id = 'tmp-' + it._id; if ((E.dados.minhas || []).some(x => x.id === id)) return;
   E.dados.minhas = [{ id, data: it.quando, pdv: it.pdv.cod, nome: it.pdv.nome, itens: it.itens, validacao: '', alertas: (it.alertas || []).join(' · '), enviando: true }].concat(E.dados.minhas || []);
   E.dados.feitas = (E.dados.feitas || 0) + it.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0);
 }
 function eFalhou(it, erro) {
+  if (it.acao === 'm_exec_validar') { mToast('erro', 'A aprovação não foi salva: ' + erro, 0); return vAtualizar(true); }
   if (E.dados) { E.dados.minhas = (E.dados.minhas || []).filter(x => x.id !== 'tmp-' + it._id); E.dados.feitas = Math.max(0, (E.dados.feitas || 0) - it.itens.reduce((s, x) => s + (Number(x.qtd) || 1), 0)); }
   E.hashes = E.hashes.filter(h => h[1] !== it.pdv.cod || (h[0] !== it.antes.hash && h[0] !== it.depois.hash));
   if (!E.form && it._form) { E.form = it._form; DB.set('e_form', E.form); }
@@ -93,10 +95,10 @@ function tExecPdvs() {
 }
 function tExecMinhas() {
   const l = E.dados.minhas || [];
-  return `<ul class="lista">${l.map(x => { const v = String(x.validacao || '').toUpperCase(), ok = !v || v === 'OK';
-    return `<li><div style="flex:1"><b>${esc(x.pdv)} – ${esc(x.nome)}</b><small>${esc(x.data)} · ${x.itens.map(i => `${esc(i.material || i.categoria)}${i.qtd > 1 ? ' ×' + i.qtd : ''}`).join(', ')}</small>
-      ${x.alertas ? `<small class="am">⚠ ${esc(x.alertas)}</small>` : ''}${!ok ? `<small class="erro">✖ ${esc(x.validacao)}${x.obsVal ? ': ' + esc(x.obsVal) : ''}</small>` : ''}</div>
-      <span class="tag ${x.enviando ? 'pend' : v === 'OK' ? 'ok' : !ok ? 'alerta' : ''}">${x.enviando ? '⟳ enviando' : v === 'OK' ? 'validada' : !ok ? 'reprovada' : 'enviada'}</span></li>`; }).join('') || '<li><small>Nenhuma execução neste mês.</small></li>'}</ul>`;
+  return `<ul class="lista">${l.map(x => { const v = String(x.validacao || '').toUpperCase(), aprov = v === 'OK' || v === 'APROVADO', ok = !v || aprov;
+    return `<li><div style="flex:1"><b>${esc(x.pdv)} – ${esc(x.nome)}</b><small>${esc(x.data)} · ${x.itens.map(i => `${esc(i.categoria)}${i.qtd > 1 ? ' ×' + i.qtd : ''}`).join(', ')}</small>
+      ${x.alertas ? `<small class="am">⚠ ${esc(x.alertas)}</small>` : ''}${!ok ? `<small class="erro">✖ Reprovada${x.obsVal ? ': ' + esc(x.obsVal) : ''}</small>` : ''}</div>
+      <span class="tag ${x.enviando ? 'pend' : aprov ? 'ok' : !ok ? 'alerta' : ''}">${x.enviando ? '⟳ enviando' : aprov ? '✔ aprovada' : !ok ? 'reprovada' : 'aguardando aprovação'}</span></li>`; }).join('') || '<li><small>Nenhuma execução neste mês.</small></li>'}</ul>`;
 }
 function tExecForm() {
   const f = E.form, d = E.dados, secoes = d.secoes || [];
@@ -108,15 +110,11 @@ function tExecForm() {
   return `<section><button class="voltar" data-acao="eCancelar">‹ PDVs</button>
     <div class="card pdvcab"><b>${esc(f.pdv.cod)} – ${esc(f.pdv.nome)}</b><small>${esc(f.pdv.cidade)} · ${esc(f.pdv.dia)}</small></div>
     <h3>Material aplicado</h3><p class="dica">Identifique a categoria do material que está sendo aplicado.</p>
-    ${f.itens.map((it, i) => { const ms = matsDe(it.categoria);
-      return `<div class="card eitem">
+    ${f.itens.map((it, i) => `<div class="card eitem">
       <label>Categoria *<select data-ek="itens.${i}.categoria"><option value="">Selecione</option>${secoes.map(s => `<option ${it.categoria === s ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-      ${it.categoria ? `<label>Material aplicado (descrição) *<select data-ek="itens.${i}.material"><option value="">Selecione</option>${ms.map(m => `<option value="${esc(m[0])}" ${it.material === m[0] ? 'selected' : ''}>${esc(m[0])}${m[0].includes(m[2]) ? '' : ' (' + esc(m[2]) + ')'}</option>`).join('')}
-        <option value="__OUTRO" ${it.material === '__OUTRO' ? 'selected' : ''}>Outro (digitar)</option></select></label>
-        ${it.material === '__OUTRO' ? `<input data-ek="itens.${i}.outro" value="${esc(it.outro || '')}" placeholder="Descreva o material" style="text-transform:uppercase">` : ''}` : ''}
       <div class="lin sp"><span>Quantidade</span><div class="stepper"><button type="button" data-acao="eQtd" data-v="${i}" data-d="-1">−</button><span>${it.qtd}</span><button type="button" data-acao="eQtd" data-v="${i}" data-d="1">+</button></div>
-        ${f.itens.length > 1 ? `<button class="btn peq" type="button" data-acao="eTirarItem" data-v="${i}">Remover</button>` : ''}</div></div>`; }).join('')}
-    <button class="btn" type="button" data-acao="eMaisItem">+ Adicionar outro material</button>
+        ${f.itens.length > 1 ? `<button class="btn peq" type="button" data-acao="eTirarItem" data-v="${i}">Remover</button>` : ''}</div></div>`).join('')}
+    <button class="btn" type="button" data-acao="eMaisItem">+ Adicionar outra categoria</button>
     <h3>Fotos</h3>${foto('antes', 'Foto antes')}${foto('depois', 'Foto depois')}
     <label>Observação geral<textarea data-ek="obs" rows="3" placeholder="Opcional">${esc(f.obs || '')}</textarea></label>
     <button class="btn pri grande" data-acao="eEnviar">Enviar execução</button></section>`;
@@ -207,14 +205,14 @@ async function eProcessarFoto(tipo, src, gps, arquivo) {
 function eSalvarForm() { if (E.form) DB.set('e_form', E.form); }
 function eEnviar() {
   const f = E.form, falta = [];
-  f.itens.forEach((it, i) => { if (!it.categoria) falta.push(`categoria do material ${i + 1}`); else if (!it.material || (it.material === '__OUTRO' && !String(it.outro || '').trim())) falta.push(`descrição do material ${i + 1}`); });
+  f.itens.forEach((it, i) => { if (!it.categoria) falta.push(`categoria ${i + 1}`); });
   if (!f.antes) falta.push('foto do ANTES'); if (!f.depois) falta.push('foto do DEPOIS');
   if (falta.length) return alert('Falta: ' + falta.join(', ') + '.');
   if (eHam(f.antes.hash, f.depois.hash) <= E_LIM_MESMA) return alert('A foto do ANTES e a do DEPOIS são a mesma foto. Tire de novo.');
   const jaHoje = (E.dados.minhas || []).find(x => x.pdv === f.pdv.cod && String(x.data).startsWith(eHoje()));
   if (jaHoje && !confirm(`Você já registrou execução neste PDV hoje (${jaHoje.data}). Registrar outra?`)) return;
   const alertas = [...new Set([].concat(f.antes.avisos || [], f.depois.avisos || []))];
-  const itens = f.itens.map(it => ({ categoria: it.categoria, material: it.material === '__OUTRO' ? String(it.outro).trim().toUpperCase() : it.material, qtd: it.qtd }));
+  const itens = f.itens.map(it => ({ categoria: it.categoria, qtd: it.qtd }));
   E.hashes.push([f.antes.hash, f.pdv.cod, eHoje(), S.usuario.login, 'ANTES'], [f.depois.hash, f.pdv.cod, eHoje(), S.usuario.login, 'DEPOIS']);
   const form = f; E.form = null; DB.del('e_form'); E.aba = 'minhas'; scrollTo(0, 0);
   mFazer({ acao: 'm_exec_salvar', pdv: f.pdv, itens, obs: f.obs || '', alertas,
@@ -257,3 +255,76 @@ document.addEventListener('input', e => {
   if (t.dataset.ebusca !== undefined) { E.filtros.busca = t.value; clearTimeout(E._tb); E._tb = setTimeout(() => { mRender(); const b = document.getElementById('ebusca'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }, 250); return; }
   if (t.dataset.ek && E.form && t.tagName !== 'SELECT') { setPath(E.form, t.dataset.ek, t.value); eSalvarForm(); }
 });
+
+/* ---------------------------- APROVAÇÃO DA EXECUÇÃO (ADM, Gabi e Amanda) ---------------------------- */
+// Grava APROVADO / REPROVADO nas colunas VALIDAÇÃO e OBS. VALIDAÇÃO da aba Execucoes. O servidor confere quem pode.
+const VALIDADORES_EXEC = ['adm', 'gabi', 'amanda'];
+const V = { lista: null, aba: 'pend', vend: '', obs: {}, abertos: {}, carregando: false, mes: '' };
+const vPode = () => S.usuario && (VALIDADORES_EXEC.includes(String(S.usuario.login).toLowerCase()) || (E.dados && E.dados.validador));
+const vStatus = x => { const v = String(x.validacao || '').toUpperCase(); return v === 'APROVADO' || v === 'OK' ? 'aprov' : v ? 'reprov' : 'pend'; };
+const vFoto = (id, w) => `https://drive.google.com/thumbnail?id=${encodeURIComponent(id)}&sz=w${w || 600}`;
+function vCardInicio() {
+  if (!vPode()) return '';
+  if (!V.lista && !V._pedido) { V._pedido = true; setTimeout(() => vAtualizar(true), 300); }
+  const n = (V.lista || []).filter(x => vStatus(x) === 'pend').length;
+  return `<div class="cards-rota" style="margin-top:10px"><button class="card rota-card" data-acao="vAbrir"><span class="ic">✅</span><b>Aprovação da execução</b>
+    <span class="big" style="color:var(--vm)">${n || ''}</span><small>${n ? n + ' execução(ões) aguardando aprovação' : 'Aprovar ou reprovar as execuções de merchandising com as fotos'}</small></button></div>`;
+}
+async function vAtualizar(silencioso) {
+  if (V.carregando || !S.token) return; V.carregando = true; if (!silencioso && !V.lista) render();
+  try {
+    const r = await API.chamar({ acao: 'm_exec_validar_lista', token: S.token }, 90000);
+    if (r.erro === 'SESSAO_EXPIRADA') { V.carregando = false; return sair('Sessão expirada. Entre novamente.'); }
+    if (!r.ok) throw new Error(r.erro);
+    V.lista = r.lista; V.mes = r.mes; (M.fila || []).forEach(eApl);
+  } catch (e) { mToast('erro', e.message === 'OFFLINE' ? 'Sem internet para buscar as execuções.' : e.message, 0); }
+  finally { V.carregando = false; mRender(); }
+}
+function tValid() {
+  const topo = `<div style="padding:4px 14px 0"><button class="voltar" data-acao="ir" data-v="resumo">‹ Início</button></div>
+    ${M.fila && M.fila.length ? `<div class="mfila ${M.semRede ? 'off' : ''}">${M.semRede ? '📴 Sem conexão: aprovações guardadas no aparelho.' : `⟳ Salvando ${M.fila.length} aprovação(ões)…`}</div>` : ''}
+    ${M.msg ? `<div class="aviso ${M.msg.t}" data-acao="mFecharMsg" style="margin:8px 14px 0">${esc(M.msg.m)} <small>✕</small></div>` : ''}`;
+  if (!V.lista) return topo + `<p class="dica" style="text-align:center;padding:2rem">${V.carregando ? 'Buscando as execuções do mês…' : '<button class="btn peq" data-acao="vSync">⟳ Carregar</button>'}</p>`;
+  const vends = uniq(V.lista.map(x => x.vend)), base = V.lista.filter(x => !V.vend || x.vend === V.vend);
+  const cont = k => base.filter(x => vStatus(x) === k).length, l = base.filter(x => vStatus(x) === V.aba);
+  const mesTxt = V.mes ? V.mes.split('-').reverse().join('/') : '';
+  return topo + `<section><h2>✅ Aprovação da execução</h2><p class="dica">Execuções de merchandising de ${esc(mesTxt)}. Toque na foto para ampliar.</p>
+    <div class="mchips">${[['pend', 'Pendentes'], ['aprov', 'Aprovadas'], ['reprov', 'Reprovadas']].map(([k, t]) => `<button class="mchip ${V.aba === k ? 'on' : ''}" data-acao="vAba" data-v="${k}">${t} <small>${cont(k)}</small></button>`).join('')}</div>
+    <div class="filtros"><label>Vendedor<select data-vfiltro="vend"><option value="">Todos</option>${vends.map(v => `<option ${v === V.vend ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label></div>
+    ${l.map(vCartao).join('') || `<p class="dica">${V.aba === 'pend' ? 'Nenhuma execução aguardando aprovação. 👏' : 'Nenhuma.'}</p>`}
+    <button class="btn" data-acao="vSync" style="margin-top:8px">⟳ Atualizar</button></section>`;
+}
+function vCartao(x) {
+  const st = vStatus(x), decidir = st === 'pend' || V.abertos[x.id];
+  const foto = (id, rot) => id ? `<a class="vft" href="https://drive.google.com/file/d/${encodeURIComponent(id)}/view" target="_blank" rel="noopener"><img src="${vFoto(id)}" alt="Foto ${rot}" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'abrir foto'}))"><b>${rot}</b></a>` : `<span class="vft vazio">sem foto ${rot.toLowerCase()}</span>`;
+  return `<div class="card vcard ${st}">
+    <div class="lin sp"><b>Vend. ${esc(x.vend)}${x.nomeVend && x.nomeVend !== x.vend ? ' – ' + esc(x.nomeVend) : ''}</b><small>${esc(x.data)}</small></div>
+    <div class="vpdv"><b>${esc(x.pdv)} – ${esc(x.fantasia)}</b><small>${esc(x.cidade)}${x.rota ? ' · ' + esc(x.rota) : ''}</small></div>
+    <div class="vitens">${x.itens.map(i => `<span class="tag ok">${esc(i.categoria)}${i.qtd > 1 ? ' ×' + i.qtd : ''}</span>`).join(' ')}</div>
+    <div class="vfotos">${foto(x.fotoA, 'ANTES')}${foto(x.fotoD, 'DEPOIS')}</div>
+    ${x.alertas ? `<small class="am">⚠ ${esc(x.alertas)}</small>` : ''}${x.obs ? `<small>Obs. do vendedor: ${esc(x.obs)}</small>` : ''}
+    ${decidir ? `<textarea data-vobs="${esc(x.id)}" rows="2" placeholder="Obs. da validação (obrigatória para reprovar)">${esc(V.obs[x.id] != null ? V.obs[x.id] : x.obsVal || '')}</textarea>
+      <div class="lin vbts"><button class="btn vaprov" data-acao="vDecidir" data-v="${esc(x.id)}" data-s="APROVADO">✔ Aprovado</button><button class="btn vreprov" data-acao="vDecidir" data-v="${esc(x.id)}" data-s="REPROVADO">✖ Reprovado</button></div>`
+      : `<div class="lin sp"><span class="tag ${st === 'aprov' ? 'ok' : 'alerta'}">${x.enviando ? '⟳ ' : ''}${st === 'aprov' ? '✔ Aprovado' : '✖ Reprovado'}</span><button class="btn peq" data-acao="vAlterar" data-v="${esc(x.id)}">Alterar</button></div>
+        ${x.obsVal ? `<small>Obs.: ${esc(x.obsVal)}</small>` : ''}`}
+  </div>`;
+}
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-acao]'); if (!el || !/^v[A-Z]/.test(el.dataset.acao)) return;
+  const a = el.dataset.acao, v = el.dataset.v;
+  switch (a) {
+    case 'vAbrir': await mIniciar(); S.tela = 'valid'; scrollTo(0, 0); render(); return vAtualizar(!!V.lista);
+    case 'vSync': return vAtualizar();
+    case 'vAba': V.aba = v; scrollTo(0, 0); break;
+    case 'vAlterar': V.abertos[v] = true; break;
+    case 'vDecidir': {
+      const st = el.dataset.s, obs = String(V.obs[v] != null ? V.obs[v] : '').trim(), x = (V.lista || []).find(y => y.id === v);
+      if (st === 'REPROVADO' && obs.length < 3) return alert('Para reprovar, escreva o motivo na observação.');
+      delete V.abertos[v]; delete V.obs[v];
+      return mFazer({ acao: 'm_exec_validar', id: v, status: st, obs }, `${st === 'APROVADO' ? 'Aprovação' : 'Reprovação'} registrada: ${x ? x.pdv : ''}`); }
+    default: return;
+  }
+  mRender();
+});
+document.addEventListener('input', e => { if (e.target.dataset.vobs !== undefined) V.obs[e.target.dataset.vobs] = e.target.value; });
+document.addEventListener('change', e => { if (e.target.dataset.vfiltro) { V[e.target.dataset.vfiltro] = e.target.value; mRender(); } });

@@ -108,7 +108,7 @@ function choppDoPdv(cod) {
 
 /* ------------------------------ TELAS ------------------------------ */
 function render() {
-  const telas = { login: tLogin, resumo: tResumo, lista: tLista, visita: tVisita, merch: tMerch, hub: tHub, exec: tExec };
+  const telas = { login: tLogin, resumo: tResumo, lista: tLista, visita: tVisita, merch: tMerch, hub: tHub, exec: tExec, valid: tValid };
   $app.innerHTML = (S.tela !== 'login' ? cabecalho() : '') + (telas[S.tela] || tLogin)() + (S.modal || '');
   if (S.tela === 'lista' && S._focoBusca) { const b = document.getElementById('busca'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
 }
@@ -151,7 +151,7 @@ function tResumo() {
       return `<button class="card rota-card" data-acao="escolherRota" data-v="${k}"><span class="ic">${ROTAS[k].icone}</span><b>${esc(ROTAS[k].nome)}</b>
         <span class="big">${n}${m ? `<small>/${m}</small>` : ''}</span><small>${m ? (n >= m ? '✔ meta batida' : 'faltam ' + (m - n)) : 'visita(s) no mês'} · ${esc(ROTAS[k].desc)}</small></button>`; }).join('')}</div>
     <p class="dica">Toque numa rota para escolher o PDV e iniciar a visita.</p>
-    ${mCardsInicio()}
+    ${mCardsInicio()}${vCardInicio()}
     <div class="lin" style="margin-top:12px"><button class="btn" data-acao="sync">⟳ Sincronizar</button><button class="btn" data-acao="sair">Sair</button></div>
     <p class="dica">Base atualizada em ${esc(S.pacote.atualizado || '–')}.</p></section>`;
 }

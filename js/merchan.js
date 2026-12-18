@@ -66,9 +66,9 @@ function mAvisar(antes, depois) {
 }
 // Re-render sem perder a rolagem nem atrapalhar quem está digitando num formulário aberto
 function mRender() {
-  if (!/^(merch|resumo|hub|exec)$/.test(S.tela)) return;
+  if (!/^(merch|resumo|hub|exec|valid)$/.test(S.tela)) return;
   const a = document.activeElement; if (M.modal && a && a.form && /^(mNovo|mMov)$/.test(a.form.id)) return;
-  if (a && a.dataset && a.dataset.ek !== undefined && a.tagName !== 'SELECT') return;   // digitando na execução
+  if (a && a.dataset && ((a.dataset.ek !== undefined && a.tagName !== 'SELECT') || a.dataset.vobs !== undefined)) return;   // digitando na execução / aprovação
   const y = scrollY; render(); scrollTo(0, y);
 }
 function mToast(t, m, ms = 3500) {
@@ -99,18 +99,18 @@ async function mProcessar() {
       if (!r.ok) {
         mToast('erro', `Não foi salvo (${it._ok}): ${r.erro}`, 0);
         if (it.acao === 'm_novo_material') M.novo = it._form || null;   // o cadastro volta preenchido para tentar de novo
-        if (it.acao === 'm_exec_salvar' && typeof eFalhou === 'function') eFalhou(it, r.erro);
+        if (/^m_exec_/.test(it.acao) && typeof eFalhou === 'function') eFalhou(it, r.erro);
       }
     }
   } finally {
     M.processando = false;
-    if (mudou && !M.fila.length) { await mAtualizar(true); if (typeof eAtualizar === 'function' && E._ini) eAtualizar(true); }
+    if (mudou && !M.fila.length) { await mAtualizar(true); if (typeof eAtualizar === 'function' && E._ini) eAtualizar(true); if (typeof vAtualizar === 'function' && S.tela === 'valid') vAtualizar(true); }
     mRender();
   }
 }
 /** Aplica uma alteração da fila nos dados da tela (o mesmo que o servidor vai fazer). */
 function mApl(bd, it) {
-  if (it.acao === 'm_exec_salvar') { if (typeof eApl === 'function') eApl(it); return; }   // execução (arquivo execucao.js)
+  if (/^m_exec_/.test(it.acao)) { if (typeof eApl === 'function') eApl(it); return; }   // execução e aprovação (arquivo execucao.js)
   if (!bd) return;
   const mat = id => (bd.materiais || []).find(m => String(m.id) === String(id)), ped = id => (bd.pedidos || []).find(p => String(p.id) === String(id));
   const aj = (m, dEst, dRes) => { if (!m) return; m.estoque += dEst; m.reservado = Math.max(0, (m.reservado || 0) + dRes); m.disponivel = Math.max(0, m.estoque - m.reservado); };

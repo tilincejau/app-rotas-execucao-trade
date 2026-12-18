@@ -216,3 +216,12 @@ details.minhas{padding:10px 12px;margin:6px 0 10px}details.minhas summary{cursor
 .vbts .btn{flex:1;min-height:46px;font-weight:700}
 .vaprov{background:#1f7a3a!important;border-color:#1f7a3a!important;color:#fff!important}
 .vreprov{background:#fff!important;border:2px solid #c0392b!important;color:#c0392b!important}
+/* ---- Barra de envio para a base (fica logo abaixo do cabeçalho) ---- */
+.envbar{position:sticky;top:57px;z-index:4;background:#0d2a18;color:#fff;padding:8px 14px 9px;font-size:.82rem;box-shadow:0 2px 6px #0003}
+.envbar b{color:#f1d58a}.envtxt{line-height:1.3}
+.envprog{height:7px;border-radius:4px;background:#ffffff33;margin-top:6px;overflow:hidden}
+.envprog i{display:block;height:100%;border-radius:4px;background:repeating-linear-gradient(45deg,#c49f44 0 10px,#e3c46f 10px 20px);background-size:28px 28px;animation:envAnda .8s linear infinite;transition:width .4s}
+@keyframes envAnda{from{background-position:0 0}to{background-position:28px 0}}
+@media (prefers-reduced-motion: reduce){.envprog i{animation:none}}
+.envbar.off{background:#fff4e0;color:#8a5200}.envbar.off b{color:#8a5200}
+.envbar.ok{background:#1f7a3a}

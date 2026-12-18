@@ -1,7 +1,7 @@
 /* MERCHANDISING dentro do Rotas de Campo
    Promotor (e gestão): estoque por marca (entrada, saída, ativar, novo material) e separação dos pedidos.
    Vendedor: catálogo, carrinho e meus pedidos. Ações do servidor: m_* (arquivo Merchan do Apps Script). */
-const M = { visao: '', fila: [], processando: false, semRede: false, bd: null, aba: '', marca: null, busca: '', carrinho: {}, modal: null, msg: null, carregando: false, novo: null, _iniciado: false };
+const M = { lote: { feitos: 0 }, okAte: 0, visao: '', fila: [], processando: false, semRede: false, bd: null, aba: '', marca: null, busca: '', carrinho: {}, modal: null, msg: null, carregando: false, novo: null, _iniciado: false };
 const mAcesso = () => { const p = S.usuario && S.usuario.perfil; return !p ? '' : p === 'VENDEDOR' ? 'vend' : p === 'EXECUTIVO' ? '' : 'prom'; };
 const mVend = () => mAcesso() === 'vend' || M.visao === 'vend';   // vendedor de verdade ou gestão olhando a visão do vendedor
 const mGestao = () => mAcesso() === 'prom' && S.usuario.perfil !== 'PROMOTOR';
@@ -64,6 +64,18 @@ function mAvisar(antes, depois) {
   M.msg = { t: 'ok', m: mVend() ? `🎉 ${novos.length} pedido(s) pronto(s) para retirar com o promotor!` : `🔔 ${novos.length} pedido(s) novo(s) de merchandising para separar.` };
   try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (_) {}
 }
+/* ---- Barra de envio para a base: aparece em qualquer lançamento até o dado sair do celular ---- */
+function envioConcluido() { M.lote = { feitos: 0 }; M.okAte = Date.now() + 4000; setTimeout(() => { if (Date.now() >= M.okAte) render(); }, 4100); }
+function barraEnvio() {
+  const nM = M.fila.length, nV = (S.outbox || []).length, n = nM + nV;
+  if (!n) return Date.now() < M.okAte ? '<div class="envbar ok"><div class="envtxt">✔ Tudo salvo na base. Pode fechar o app.</div></div>' : '';
+  const off = !navigator.onLine || M.semRede, pct = Math.max(6, Math.round(M.lote.feitos / (M.lote.feitos + n) * 100));
+  if (off) return `<div class="envbar off"><div class="envtxt">📴 Sem internet: ${n} lançamento(s) guardado(s) no aparelho, ainda <b>não estão na base</b>. Abra o app de novo com sinal para enviar.</div></div>`;
+  return `<div class="envbar"><div class="envtxt">⟳ Enviando ${n} lançamento(s) para a base… <b>Não feche nem minimize o app até terminar.</b></div>
+    <div class="envprog"><i style="width:${pct}%"></i></div></div>`;
+}
+window.addEventListener('beforeunload', e => { if (M.fila.length || (S.outbox || []).length) { e.preventDefault(); e.returnValue = ''; } });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.token) { mProcessar(); if (typeof sincronizar === 'function' && (S.outbox || []).length) sincronizar(); } });
 // Re-render sem perder a rolagem nem atrapalhar quem está digitando num formulário aberto
 function mRender() {
   if (!/^(merch|resumo|hub|exec|valid)$/.test(S.tela)) return;
@@ -82,7 +94,7 @@ function mFazer(corpo, okMsg) {
     it.itensInfo = it.itens.map(x => { const m = mMat(x.id) || {}; return { id: x.id, qtd: x.qtd, descricao: m.descricao, marca: mMarcaNome(m.marca), secao: m.secao }; }); }
   if (it.acao === 'm_novo_material') it.tmpId = 'tmp-' + it._id;
   M.fila.push(it); DB.set('m_fila', M.fila); mApl(M.bd, it); if (M.bd) DB.set(mChaveBd(), M.bd);
-  M.modal = null; mToast('ok', '✔ ' + okMsg); mRender(); mProcessar();
+  M.modal = null; M.msg = null; mRender(); mProcessar();
 }
 function mPayload(it) { const o = { token: S.token }; Object.keys(it).forEach(k => { if (!/^(_|tmpId|itensInfo|quando)/.test(k)) o[k] = it[k]; }); return o; }
 async function mProcessar() {
@@ -95,7 +107,8 @@ async function mProcessar() {
       try { r = await API.chamar(mPayload(it), 120000); }
       catch (e) { M.semRede = true; break; }   // sem internet / servidor fora: tenta de novo depois (fica salvo no aparelho)
       if (r.erro === 'SESSAO_EXPIRADA') { M.processando = false; return sair('Sessão expirada. Entre novamente.'); }
-      M.fila.shift(); await DB.set('m_fila', M.fila); mudou = true;
+      M.fila.shift(); await DB.set('m_fila', M.fila); mudou = true; M.lote.feitos++;
+      if (r.ok) mToast('ok', '✔ ' + it._ok + ' – salvo na base');
       if (!r.ok) {
         mToast('erro', `Não foi salvo (${it._ok}): ${r.erro}`, 0);
         if (it.acao === 'm_novo_material') M.novo = it._form || null;   // o cadastro volta preenchido para tentar de novo
@@ -104,6 +117,7 @@ async function mProcessar() {
     }
   } finally {
     M.processando = false;
+    if (mudou && !M.fila.length) envioConcluido();
     if (mudou && !M.fila.length) { await mAtualizar(true); if (typeof eAtualizar === 'function' && E._ini) eAtualizar(true); if (typeof vAtualizar === 'function' && S.tela === 'valid') vAtualizar(true); }
     mRender();
   }
@@ -141,7 +155,6 @@ function tMerch() {
     : [['estoque', '📦 Estoque'], ['pedidos', `📝 Pedidos${pend ? ` <b class="badge">${pend}</b>` : ''}`]];
   return `<div style="padding:4px 14px 0">${mVend() ? '<button class="voltar" data-acao="ir" data-v="hub">‹ Execução de Merchandising</button>' : '<button class="voltar" data-acao="ir" data-v="resumo">‹ Início</button>'}${M.visao === 'vend' ? ' <span class="tag pend">Visão do vendedor (pedidos saem no seu login)</span>' : ''}</div>
     <nav class="abas">${abas.map(([k, t]) => `<button class="${M.aba === k ? 'at' : ''}" data-acao="mAba" data-v="${k}">${t}</button>`).join('')}</nav>
-    ${M.fila.length ? `<div class="mfila ${M.semRede ? 'off' : ''}">${M.semRede ? `📴 Sem conexão: ${M.fila.length} alteração(ões) guardada(s) no aparelho, envio automático quando voltar.` : `⟳ Salvando ${M.fila.length} alteração(ões) em segundo plano…`}</div>` : ''}
     ${M.msg ? `<div class="aviso ${M.msg.t}" data-acao="mFecharMsg">${esc(M.msg.m)} <small>✕</small></div>` : ''}
     ${mCorpo()}
     ${M.modal ? M.modal().replace('<div class="caixa">', `<div class="caixa">${M.msg && M.msg.t !== 'ok' ? `<div class="aviso ${M.msg.t}">${esc(M.msg.m)}</div>` : ''}`) : ''}`;

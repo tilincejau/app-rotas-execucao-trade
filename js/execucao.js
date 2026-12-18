@@ -69,7 +69,6 @@ function tHub() {
 function tExec() {
   const voltar = S.usuario.perfil === 'PROMOTOR' ? 'resumo' : 'hub';
   const topo = `<div style="padding:4px 14px 0"><button class="voltar" data-acao="ir" data-v="${voltar}">‹ ${voltar === 'hub' ? 'Execução de Merchandising' : 'Início'}</button></div>
-    ${M.fila && M.fila.length ? `<div class="mfila ${M.semRede ? 'off' : ''}">${M.semRede ? `📴 Sem conexão: ${M.fila.length} envio(s) guardado(s) no aparelho, vai sozinho quando voltar.` : `⟳ Enviando ${M.fila.length} item(ns) em segundo plano…`}</div>` : ''}
     ${M.msg ? `<div class="aviso ${M.msg.t}" data-acao="mFecharMsg" style="margin:8px 14px 0">${esc(M.msg.m)} <small>✕</small></div>` : ''}`;
   if (!E.dados) return topo + `<p class="dica" style="text-align:center;padding:2rem">${E.carregando ? 'Baixando os dados da execução (só na primeira vez)…' : 'Sem dados. <button class="btn peq" data-acao="eSync">⟳ Carregar</button>'}</p>`;
   if (E.form) return topo + tExecForm();
@@ -282,7 +281,6 @@ async function vAtualizar(silencioso) {
 }
 function tValid() {
   const topo = `<div style="padding:4px 14px 0"><button class="voltar" data-acao="ir" data-v="resumo">‹ Início</button></div>
-    ${M.fila && M.fila.length ? `<div class="mfila ${M.semRede ? 'off' : ''}">${M.semRede ? '📴 Sem conexão: aprovações guardadas no aparelho.' : `⟳ Salvando ${M.fila.length} aprovação(ões)…`}</div>` : ''}
     ${M.msg ? `<div class="aviso ${M.msg.t}" data-acao="mFecharMsg" style="margin:8px 14px 0">${esc(M.msg.m)} <small>✕</small></div>` : ''}`;
   if (!V.lista) return topo + `<p class="dica" style="text-align:center;padding:2rem">${V.carregando ? 'Buscando as execuções do mês…' : '<button class="btn peq" data-acao="vSync">⟳ Carregar</button>'}</p>`;
   const vends = uniq(V.lista.map(x => x.vend)), base = V.lista.filter(x => !V.vend || x.vend === V.vend);

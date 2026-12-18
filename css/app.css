@@ -225,3 +225,14 @@ details.minhas{padding:10px 12px;margin:6px 0 10px}details.minhas summary{cursor
 @media (prefers-reduced-motion: reduce){.envprog i{animation:none}}
 .envbar.off{background:#fff4e0;color:#8a5200}.envbar.off b{color:#8a5200}
 .envbar.ok{background:#1f7a3a}
+/* ---- Tela de envio (logo depois do Enviar) ---- */
+.ovenvio{position:fixed;inset:0;z-index:60;background:#0d2a18e6;display:grid;place-items:center;padding:20px}
+.ovcaixa{background:#fff;border-radius:18px;padding:28px 22px;max-width:360px;width:100%;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;box-shadow:0 10px 30px #0006}
+.ovcaixa h2{margin:4px 0 0;color:var(--v)}.ovcaixa p{margin:0;color:#3c4740;line-height:1.4}
+.ovcaixa .envprog{width:100%;background:#eef0ec}.ovcaixa .btn{width:100%}
+.ovalerta{font-weight:700;color:#8a5200!important;background:var(--am2);border-radius:10px;padding:8px 10px}
+.ovspin{width:54px;height:54px;border-radius:50%;border:6px solid #eaf1ec;border-top-color:var(--ouro);animation:ovGira 0.9s linear infinite}
+@keyframes ovGira{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.ovspin{animation:none;border-top-color:var(--v)}}
+.ovicone{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:800;color:#fff}
+.ovicone.ok{background:#1f7a3a}.ovicone.off{background:var(--am2)}.ovicone.erro{background:#c0392b}

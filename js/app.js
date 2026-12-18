@@ -67,7 +67,9 @@ async function sincronizar(forcar) {
       S.enviados = S.enviados.filter(x => !ids.has(x.id) && Date.now() - x.enviadoEm < 10 * 60 * 1000); await DB.set('enviados', S.enviados);
     }
   } catch (e) { console.warn('sync', e); }
-  finally { S.sincronizando = false; if (tinha && !S.outbox.length && !M.fila.length) envioConcluido(); render(); if (mAcesso()) mAtualizar(true); }
+  finally { S.sincronizando = false; if (tinha && !S.outbox.length && !M.fila.length) envioConcluido();
+    const err = S.outbox.find(x => x.erroEnvio); if (err && M.ov) M.ov.erro = err.erroEnvio;
+    render(); if (mAcesso()) mAtualizar(true); }
 }
 async function sair(msg) {
   if (S.outbox.length && !confirm('Há ' + S.outbox.length + ' visita(s) não enviada(s). Sair mesmo assim? (elas ficam salvas no aparelho)')) return;
@@ -109,7 +111,7 @@ function choppDoPdv(cod) {
 /* ------------------------------ TELAS ------------------------------ */
 function render() {
   const telas = { login: tLogin, resumo: tResumo, lista: tLista, visita: tVisita, merch: tMerch, hub: tHub, exec: tExec, valid: tValid };
-  $app.innerHTML = (S.tela !== 'login' ? cabecalho() + barraEnvio() : '') + (telas[S.tela] || tLogin)() + (S.modal || '');
+  $app.innerHTML = (S.tela !== 'login' ? cabecalho() + barraEnvio() : '') + (telas[S.tela] || tLogin)() + (S.modal || '') + (S.tela !== 'login' ? telaEnvio() : '');
   if (S.tela === 'lista' && S._focoBusca) { const b = document.getElementById('busca'); if (b) { b.focus(); b.setSelectionRange(b.value.length, b.value.length); } }
 }
 function cabecalho() {
@@ -419,6 +421,7 @@ async function salvarVisita() {
   if (d.rota === 'PROMOTOR') d.r.fdsGrade = gradeFdsProm();   // imagens do FDS no PDF
   d.respostas = d.r;
   S.outbox.push(d); await DB.set('outbox', S.outbox);
+  abrirTelaEnvio('Visita ' + d.cod + ' – ' + (d.fantasia || ''));
   S.draft = null; await DB.del('rascunho'); S.tela = 'resumo'; render(); scrollTo(0, 0); sincronizar();
 }
 function comprimir(file) {

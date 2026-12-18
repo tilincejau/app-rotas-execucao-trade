@@ -65,7 +65,24 @@ function mAvisar(antes, depois) {
   try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (_) {}
 }
 /* ---- Barra de envio para a base: aparece em qualquer lançamento até o dado sair do celular ---- */
-function envioConcluido() { M.lote = { feitos: 0 }; M.okAte = Date.now() + 4000; setTimeout(() => { if (Date.now() >= M.okAte) render(); }, 4100); }
+function envioConcluido() { M.lote = { feitos: 0 }; M.okAte = Date.now() + 4000; setTimeout(() => { if (Date.now() >= M.okAte) render(); }, 4100);
+  if (M.ov && !M.ov.erro) { const ov = M.ov; ov.fim = Date.now(); setTimeout(() => { if (M.ov === ov) { M.ov = null; render(); } }, 2500); } }
+/** Tela cheia logo depois do Enviar/Salvar: fica até o lançamento chegar na base (ou avisa se ficou no aparelho). */
+function abrirTelaEnvio(titulo) { M.ov = { titulo: titulo || 'Lançamento', ini: Date.now() }; }
+function telaEnvio() {
+  const ov = M.ov; if (!ov) return '';
+  const nome = String(ov.titulo || '').replace(/ (registrad[oa]|enviado|cadastrado)(!.*| –.*)?$/i, '');
+  const n = M.fila.length + (S.outbox || []).length, off = !navigator.onLine || M.semRede;
+  const est = !n || ov.fim ? 'ok' : ov.erro ? 'erro' : off ? 'off' : 'enviando';
+  const corpo = {
+    enviando: `<div class="ovspin" aria-hidden="true"></div><h2>Enviando para a base…</h2><p>${esc(nome)}</p><p class="ovalerta">Não feche nem minimize o app até terminar.</p>
+      <div class="envprog"><i style="width:${Math.max(8, Math.round(M.lote.feitos / (M.lote.feitos + Math.max(1, n)) * 100))}%"></i></div>`,
+    ok: `<div class="ovicone ok">✔</div><h2>Salvo na base!</h2><p>${esc(nome)}</p><button class="btn pri grande" data-acao="mOvFechar">OK</button>`,
+    off: `<div class="ovicone off">📴</div><h2>Sem internet</h2><p>${esc(nome)} ficou <b>guardado no aparelho</b> e ainda não está na base.</p><p>Ele é enviado sozinho quando o sinal voltar. Abra o app de novo com internet.</p><button class="btn grande" data-acao="mOvFechar">Entendi</button>`,
+    erro: `<div class="ovicone erro">!</div><h2>Não foi salvo</h2><p>${esc(ov.erro || '')}</p><button class="btn grande" data-acao="mOvFechar">Voltar e corrigir</button>`
+  }[est];
+  return `<div class="ovenvio" role="dialog" aria-modal="true" aria-live="polite"><div class="ovcaixa ${est}">${corpo}</div></div>`;
+}
 function barraEnvio() {
   const nM = M.fila.length, nV = (S.outbox || []).length, n = nM + nV;
   if (!n) return Date.now() < M.okAte ? '<div class="envbar ok"><div class="envtxt">✔ Tudo salvo na base. Pode fechar o app.</div></div>' : '';
@@ -94,6 +111,7 @@ function mFazer(corpo, okMsg) {
     it.itensInfo = it.itens.map(x => { const m = mMat(x.id) || {}; return { id: x.id, qtd: x.qtd, descricao: m.descricao, marca: mMarcaNome(m.marca), secao: m.secao }; }); }
   if (it.acao === 'm_novo_material') it.tmpId = 'tmp-' + it._id;
   M.fila.push(it); DB.set('m_fila', M.fila); mApl(M.bd, it); if (M.bd) DB.set(mChaveBd(), M.bd);
+  if (/^m_(exec_salvar|pedido_novo|novo_material)$/.test(it.acao)) abrirTelaEnvio(okMsg);
   M.modal = null; M.msg = null; mRender(); mProcessar();
 }
 function mPayload(it) { const o = { token: S.token }; Object.keys(it).forEach(k => { if (!/^(_|tmpId|itensInfo|quando)/.test(k)) o[k] = it[k]; }); return o; }
@@ -109,6 +127,7 @@ async function mProcessar() {
       if (r.erro === 'SESSAO_EXPIRADA') { M.processando = false; return sair('Sessão expirada. Entre novamente.'); }
       M.fila.shift(); await DB.set('m_fila', M.fila); mudou = true; M.lote.feitos++;
       if (r.ok) mToast('ok', '✔ ' + it._ok + ' – salvo na base');
+      else if (M.ov) M.ov.erro = r.erro;
       if (!r.ok) {
         mToast('erro', `Não foi salvo (${it._ok}): ${r.erro}`, 0);
         if (it.acao === 'm_novo_material') M.novo = it._form || null;   // o cadastro volta preenchido para tentar de novo
@@ -321,6 +340,7 @@ document.addEventListener('submit', async e => {
 document.addEventListener('click', async e => {
   const el = e.target.closest('[data-acao]'); if (!el || !/^m[A-Z]/.test(el.dataset.acao)) return;
   const a = el.dataset.acao, v = el.dataset.v;
+  if (a === 'mOvFechar') { M.ov = null; return render(); }
   if (a === 'mFechar') { if (el.classList.contains('modal') && e.target.closest('.caixa')) return; M.modal = null;
     if (M.novo && (M.novo.foto || M.novo.descricao) && !confirm('Descartar o novo material?')) return mModalNovo(); M.novo = null; return render(); }
   switch (a) {
